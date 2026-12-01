@@ -118,7 +118,8 @@ Wait until **every** package of the round has joined or been held back; don't op
    fewest conflicts. You resolve conflicts here (that's the merge work the owner used to do); a conflict that needs a
    design decision goes back to the stream agents.
 2. On the round branch: `npm test` and `npm run test:rotated`, the smoke test, the golden trace if any package
-   claimed no behaviour change, and one GPU shot of each visible package where it shows up (step 5 above). A package that breaks the round is reverted out (`git revert -m 1 <merge sha>`) and
+   claimed no behaviour change, and one GPU shot of each visible package where it shows up (step 5 above).
+   A package that breaks the round is reverted out (`git revert -m 1 <merge sha>`) and
    listed under **Not in this round**.
 3. **QA gate.** Launch the QA agent (`.claude/skills/gresca-qa/SKILL.md`, Opus, in the background) on the round
    worktree, with the round number, the packages and their branches, and the agents' reports. It measures the suite
