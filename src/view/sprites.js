@@ -13,6 +13,7 @@ export const KICKER_DROP_M = 5;   // m, and its drop this far past it
 const RAIL_BEHIND_M = 5;   // m up the piste behind the camera that rails are still drawn
 const POLE_BEHIND_M = 5;   // m up the piste behind the camera that edge poles are still drawn
 export const RAIL_FLAG_D = 3;     // m further out than a rail's start, its flag
+const JUMP_FLAG_MARGIN_M = 2; // m, a jump's lip flags stand this far outside its takeoff width
 
 /** A new scratch result for projectInto(): {X, Y, s, f, z}, all zero. */
 export const createProjection = () => ({ X: 0, Y: 0, s: 0, f: 0, z: 0 });
@@ -106,7 +107,48 @@ export function drawFlags(ctx, camera, terrain, course, view, frame, sprites) {
   frame.vecToWorld(r.d > 0 ? RAIL_FLAG_D : -RAIL_FLAG_D, 0, P); // further out across the map than the rail
   n += pole(ctx, camera, terrain, view, sprites, r.x0 + P.x, r.y0 + P.y, 1.8, colour);
  }
+ const features = course.features;
+ for (const r of features.rails) {
+  const first = r.points[0];
+  if (r.points[r.points.length - 1].s < cs || first.s > cs + DRAW_AHEAD_M) continue;
+  const colour = r.profile === 'box' ? sprites.box.colour : sprites.rail.colour;
+  course.point(first.s, first.d + (first.d > 0 ? RAIL_FLAG_D : -RAIL_FLAG_D), P);
+  n += pole(ctx, camera, terrain, view, sprites, P.x, P.y, 1.8, colour);
+ }
+ for (const j of features.jumps) {
+  if (j.s + KICKER_DROP_M < cs || j.s - KICKER_RAMP_M > cs + DRAW_AHEAD_M) continue;
+  const reach = j.takeoff.width / 2 + JUMP_FLAG_MARGIN_M;
+  const colour = j.size === 'l' || j.size === 'xl' ? flag.bigKicker : flag.kicker;
+  course.point(j.s, j.d - reach, P);
+  n += pole(ctx, camera, terrain, view, sprites, P.x, P.y, 3.2, colour);
+  course.point(j.s, j.d + reach, P);
+  n += pole(ctx, camera, terrain, view, sprites, P.x, P.y, 3.2, colour);
+ }
  return n;
+}
+
+// A rail or box bar from the projected point a to b; returns 1.
+function railBar(ctx, a, b, isBox, sprites) {
+ ctx.strokeStyle = isBox ? sprites.box.colour : sprites.rail.colour;
+ ctx.lineWidth = Math.max(isBox ? 5 : 3, b.s * (isBox ? 1.3 : 0.5));
+ ctx.lineCap = 'round';
+ ctx.beginPath();
+ ctx.moveTo(a.X, a.Y);
+ ctx.lineTo(b.X, b.Y);
+ ctx.stroke();
+ return 1;
+}
+
+// The post under a bar's projected top point top, down to the snow at (wx, wy) of height ground m.
+function railPost(ctx, camera, view, wx, wy, ground, top, sprites) {
+ const G = view.projG;
+ if (!projectInto(camera, wx, wy, ground, G)) return;
+ ctx.strokeStyle = sprites.pole.colour;
+ ctx.lineWidth = Math.max(1, top.s * 0.12);
+ ctx.beginPath();
+ ctx.moveTo(top.X, top.Y);
+ ctx.lineTo(G.X, G.Y);
+ ctx.stroke();
 }
 
 /**
@@ -129,30 +171,45 @@ export function drawRails(ctx, camera, terrain, course, view, sprites) {
    const gh = terrain.height(wx, wy);
    const seen = projectInto(camera, wx, wy, gh + r.h, P);
    if (seen && prev) {
-    ctx.strokeStyle = isBox ? sprites.box.colour : sprites.rail.colour;
-    ctx.lineWidth = Math.max(isBox ? 5 : 3, P.s * (isBox ? 1.3 : 0.5));
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(prev.X, prev.Y);
-    ctx.lineTo(P.X, P.Y);
-    ctx.stroke();
-    n++;
+    n += railBar(ctx, prev, P, isBox, sprites);
    }
-   if (seen && t % RAIL_POST_EVERY_M < RAIL_SEGMENT_M) {
-    const G = view.projG;
-    if (projectInto(camera, wx, wy, gh, G)) {
-     ctx.strokeStyle = sprites.pole.colour;
-     ctx.lineWidth = Math.max(1, P.s * 0.12);
-     ctx.beginPath();
-     ctx.moveTo(P.X, P.Y);
-     ctx.lineTo(G.X, G.Y);
-     ctx.stroke();
-    }
-   }
+   if (seen && t % RAIL_POST_EVERY_M < RAIL_SEGMENT_M) railPost(ctx, camera, view, wx, wy, gh, P, sprites);
    prev = seen ? P : null;
    const spare = P;
    P = Q;
    Q = spare;
+  }
+ }
+ for (const r of course.features.rails) { // the play mountain's rails and boxes: world points, z the top (ADR 0012)
+  const w = r.world;
+  if (r.points[w.length - 1].s < cs - RAIL_BEHIND_M || r.points[0].s > cs + DRAW_AHEAD_M) continue;
+  const isBox = r.profile === 'box';
+  let prev = null;
+  let P = view.projA;
+  let Q = view.projB;
+  let nextPost = 0; // m along the line
+  let walked = 0;
+  for (let i = 0; i + 1 < w.length; i++) {
+   const a = w[i];
+   const b = w[i + 1];
+   const length = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+   const pieces = Math.max(1, Math.ceil(length / RAIL_SEGMENT_M));
+   for (let k = (i === 0 ? 0 : 1); k <= pieces; k++) {
+    const f = k / pieces;
+    const wx = a.x + (b.x - a.x) * f;
+    const wy = a.y + (b.y - a.y) * f;
+    const seen = projectInto(camera, wx, wy, a.z + (b.z - a.z) * f, P);
+    if (seen && prev) n += railBar(ctx, prev, P, isBox, sprites);
+    if (seen && walked + length * f >= nextPost) {
+     railPost(ctx, camera, view, wx, wy, terrain.height(wx, wy), P, sprites);
+     nextPost = walked + length * f + RAIL_POST_EVERY_M;
+    }
+    prev = seen ? P : null;
+    const spare = P;
+    P = Q;
+    Q = spare;
+   }
+   walked += length;
   }
  }
  return n;

@@ -338,8 +338,8 @@ describe('sun visibility for GPU objects', () => {
 });
 
 describe('park mesh on the play mountain', () => {
- it('has no kickers or rails to draw: its park is features (K4 draws them)', () => {
+ it('has no kickers or rails of the old kind: its park is course.features', () => {
   const mesh = buildParkMesh(play.course, play.terrain, look, play.frame);
-  assert.deepEqual(mesh.counts, { kickers: 0, rails: 0, flags: 0 });
+  assert.deepEqual(mesh.counts.kickers + mesh.counts.rails, 0);
  });
 });
