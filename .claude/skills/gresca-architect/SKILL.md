@@ -101,7 +101,11 @@ Specs written ahead don't predict feel: one-finger flips (#60) were replaced aft
    globals, module state, "+y is downhill", colours and the frame): the camera is not advanced in draw; no
    per-frame allocations; the design fits the package; an ADR for anything costly to undo; docs say the right thing.
 5. **Look at it** only when the smoke test flags something or the change is visible: open at most two screenshots
-   (`shots/`). A problem marked "also on main" is an existing bug, not the package's.
+   (`shots/`). A problem marked "also on main" is an existing bug, not the package's. The smoke test rides the
+   test slope, which has no park and no real map: anything visible that lives elsewhere (the play mountain's park, a
+   real map, a new feature kind) needs a GPU shot **where it shows up** (`npm run smoke:gl` or a façade teleport),
+   and a package that moves data the renderers read (Round 1: the park moved to `course.features` and nothing drew
+   it) is checked by reading what each renderer draws from.
 6. A verdict: **joins the round**, or **sent back** (to the same agent through SendMessage, with what to fix). Write
    down what you checked, decisions on the agent's open questions, and what the owner should try; that goes into the
    round PR, not into a comment of its own.
@@ -113,8 +117,8 @@ Wait until **every** package of the round has joined or been held back; don't op
    `git merge --no-ff origin/<branch> -m "Round <n>: join <package id>"`: contract and Shared packages first, then by
    fewest conflicts. You resolve conflicts here (that's the merge work the owner used to do); a conflict that needs a
    design decision goes back to the stream agents.
-2. On the round branch: `npm test` and `npm run test:rotated`, the smoke test, and the golden trace if any package
-   claimed no behaviour change. A package that breaks the round is reverted out (`git revert -m 1 <merge sha>`) and
+2. On the round branch: `npm test` and `npm run test:rotated`, the smoke test, the golden trace if any package
+   claimed no behaviour change, and one GPU shot of each visible package where it shows up (step 5 above). A package that breaks the round is reverted out (`git revert -m 1 <merge sha>`) and
    listed under **Not in this round**.
 3. **QA gate.** Launch the QA agent (`.claude/skills/gresca-qa/SKILL.md`, Opus, in the background) on the round
    worktree, with the round number, the packages and their branches, and the agents' reports. It measures the suite
