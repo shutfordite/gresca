@@ -157,6 +157,7 @@ its PR; the coordinator adds rows from reviews and raises any row older than a w
 | `alpha-style.test.js` asserts `<= 101`, not that a second identical stretch adds none | S4 | Round 1 QA | next S4 package |
 | `real-map` two-boot sun test repeats `look-contract`'s cases: one boot will do | S4 | Round 1 QA | next S4 package |
 | `play-slope.test.js` steep band 28–36° over the finish needs a comment on why 36 | S5 | Round 1 QA | next S5 package |
+| Park features are drawn plain (bars, posts, flags from today's colours) until K4; the left lip flag of a jump looks unpoled in the GPU shot; `gl-park.test.js` now asserts no old-kind kickers or rails on the play mountain (it asserted the bug: all-zero) | S4 | Round 1 park-visible | K4 |
 
 `?rot=<deg>` places the procedural map rotated (debug).
 
