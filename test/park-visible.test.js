@@ -22,7 +22,9 @@ describe('the play mountain park is drawn', () => {
   assert.ok(rails.length > 0 && course.features.jumps.length > 0);
   assert.equal(mesh.featureRails, rails.length);
   const table = [];
-  for (let o = 0; o < mesh.features.length; o += FEATURE_STRIDE) table.push(Array.from(mesh.features.subarray(o, o + 6)));
+  for (let o = 0; o < mesh.features.length; o += FEATURE_STRIDE) {
+   table.push(Array.from(mesh.features.subarray(o, o + FEATURE_STRIDE)));
+  }
   const drawn = table.filter((f) => f[5] === FEATURE_KIND.RAIL);
   assert.equal(drawn.length, rails.length);
   assert.ok(drawn.every((f) => f[4] >= 3 * 12), 'each has the triangles of at least a bar and a post');
