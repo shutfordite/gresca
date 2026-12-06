@@ -91,8 +91,8 @@ describe('the talus rule', () => {
  });
 });
 
-// El Tarter's real DEM has 60 deg faces (the bake warned about them). This reads the 1.5 MB file and runs the rules over
-// its 490 000 samples, about 0.3 s, which is the load cost this test also guards by running it.
+// El Tarter's real DEM has 60 deg faces (the bake warned about them). This reads the 1.5 MB file and runs the rules
+// over its 490 000 samples: about 0.3 s, which is why this test is not cheaper.
 describe('El Tarter', () => {
  const text = fs.readFileSync(new URL('../maps/el-tarter.terrain.json', import.meta.url), 'utf8');
  const { stats, warnings } = validateTerrain(text);
@@ -108,7 +108,8 @@ describe('El Tarter', () => {
   const rules = applySlopeRules(decodeHeights(file), file.grid.nx, file.grid.ny, file.grid.cellM);
   // the validator counts in doubles, the loader in Float32: a handful of samples sit on the 45 deg line
   assert.ok(Math.abs(rules.before.cliff - stats.cliff) < 10, 'the class grid is of the file as baked');
-  assert.ok(rules.after.cliff * 8 < rules.before.cliff, 'cliffs left ' + rules.after.cliff + ' of ' + rules.before.cliff);
+  const left = rules.after.cliff + ' of ' + rules.before.cliff;
+  assert.ok(rules.after.cliff * 8 < rules.before.cliff, 'cliffs left ' + left);
   assert.ok(rules.after.maxDeg < 47, 'steepest ' + rules.after.maxDeg);
   assert.equal(rules.spikes, 0, 'the bake already removed the spikes');
  });

@@ -1,4 +1,4 @@
-// The gresca-map-1 terrain file validator: schema, sizes, heights, slope classes and DEM defect checks (R5), attribution.
+// The gresca-map-1 terrain file validator: schema, sizes, heights, slope classes, DEM defect checks (R5), attribution.
 // Pure, no Node APIs, safe on untrusted input: the game can import it to check a map before it builds one (C4).
 import {
  FORMAT, KIND_TERRAIN, PROJECTION, HEIGHT_ENCODING, SPIKE_MIN_M, SPIKE_SLOPE, fnv1a32, heightBytes, median8,
@@ -225,7 +225,8 @@ function checkHeights(f, grid, at, report, name) {
  if (s.pits > 0) w.push(name + ' heights: ' + s.pits + ' pit(s) or hole(s) below their neighbours (DEM defect, R5)');
  if (s.cliff > 0) {
   w.push(name + ' heights: ' + s.cliff + ' cliff sample(s) over ' + CLIFF_DEG + ' deg, ' + s.steep + ' steep over ' +
-   STEEP_DEG + ' deg, ' + s.rideable + ' rideable; slopes up to ' + s.maxSlopeDeg + ' deg (the loader eases cliffs, C4c)');
+   STEEP_DEG + ' deg, ' + s.rideable + ' rideable; slopes up to ' + s.maxSlopeDeg +
+   ' deg (the loader eases cliffs, C4c)');
  }
  if (s.maxSlopeDeg > MAX_PLAUSIBLE_SLOPE_DEG) {
   w.push(name + ' heights: slopes up to ' + s.maxSlopeDeg + ' deg are sheer: a DEM artefact, not a cliff');
