@@ -1,4 +1,5 @@
-// The name of a trick, from the flips and spin a score SimEvent carries, and of a grind from a grindEnd's style (the sim
+// The name of a trick (from a score SimEvent's flips and spin) and of a grind (from a grindEnd's style): the sim
+// holds no naming code.
 // holds no naming code).
 
 const FLIP_WORDS = Object.freeze(['', '', 'Double ', 'Triple ', 'Quad ']); // the prefix for n flips; more are '5x '
@@ -15,8 +16,8 @@ export function trickName(turns, degrees) {
  return count + base + (degrees ? ' ' + degrees : '');
 }
 
-// The grind names by rig. The skis' own names are an owner's call (K6 report): a ski slides straight, or across the rail
-// from the front side or the blind side.
+// The grind names by rig. The skis' own names are an owner's call (K6 report): a ski slides straight, or across
+// the rail from the front side or the blind side.
 const GRIND_NAMES = Object.freeze({
  board: Object.freeze({ '5050': '50-50', boardslide: 'Boardslide', lipslide: 'Lipslide' }),
  ski: Object.freeze({ '5050': 'Straight slide', boardslide: 'Frontside slide', lipslide: 'Blindside slide' }),
