@@ -40,8 +40,8 @@
 // snaps the equipment to the fall line's rounding; the worst is about 1e-8 after 30 s at 37, 150 and 300 degrees.
 // ROTATED_TOL keeps ten times that: an axis assumption left in the code differs by metres, not by 1e-7.
 // K5 re-recorded the anim hash only (the sim hash is the same, bit for bit): the rider's roll, comp and joints
-// change on a rail (50-50, boardslide and lipslide poses, lean, balance wobble, the skier's turn to face down the rail) and in a
-// brake (the ski brake and board toe-side brake pose fixes), so the draw lists of those frames differ.
+// change on a rail (50-50, boardslide and lipslide poses, lean, balance wobble, the skier's turn to face down it)
+// and in a brake (the ski brake and board toe-side brake pose fixes), so those frames' draw lists differ.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { goldenTrace } from '../tools/golden-trace.mjs';
