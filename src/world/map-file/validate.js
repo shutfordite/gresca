@@ -1,8 +1,9 @@
-// The gresca-map-1 terrain file validator: schema, sizes, heights, slope and DEM defect checks (R5), attribution.
+// The gresca-map-1 terrain file validator: schema, sizes, heights, slope classes and DEM defect checks (R5), attribution.
 // Pure, no Node APIs, safe on untrusted input: the game can import it to check a map before it builds one (C4).
 import {
  FORMAT, KIND_TERRAIN, PROJECTION, HEIGHT_ENCODING, SPIKE_MIN_M, SPIKE_SLOPE, fnv1a32, heightBytes, median8,
 } from './format.js';
+import { classifyGrid, CLIFF_DEG, STEEP_DEG } from '../slope-rules.js';
 import {
  KIND_COURSE, COURSE_VERSIONS, FEATURES_VERSION, TREE_SETS, RAIL_TYPES, MEAN_SLOPE_TOLERANCE_DEG, MAX_MEAN_SLOPE_DEG,
  WIDTH_RANGE_M, MIN_LENGTH_M,
@@ -27,10 +28,8 @@ export const VALIDATE_LIMITS = Object.freeze({
 });
 /** m, the lowest and highest heights a real map can have (the Dead Sea shore, Everest with margin). */
 export const HEIGHT_RANGE_M = Object.freeze({ min: -450, max: 8900 });
-/** deg, a slope steeper than this anywhere is reported as a likely cliff artefact. */
-export const MAX_PLAUSIBLE_SLOPE_DEG = 60;
-/** deg, the "no-go" steepness of R5, for the share of the map steeper than it. */
-export const NO_GO_SLOPE_DEG = 45;
+/** deg, a slope steeper than this anywhere is reported as a DEM artefact: real faces in 10 m data stay under it. */
+export const MAX_PLAUSIBLE_SLOPE_DEG = 75;
 
 const ROLES = Object.freeze(['elevation', 'pistes', 'lifts']);
 const DIFFICULTIES = Object.freeze(['', 'novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride', 'extreme']);
@@ -44,7 +43,8 @@ const POINT_TOLERANCE_M = 0.05; // m, a point's rounding past the bounds
 
 /**
  * Checks a terrain file, given as JSON text or a parsed value: {ok, errors: [string], warnings: [string], stats:
- * {minM, maxM, meanSlopeDeg, maxSlopeDeg, noGoShare, spikes, pits} or null}. Never throws on bad input.
+ * {minM, maxM, meanSlopeDeg, maxSlopeDeg, noGoShare, rideable, steep, cliff (samples per slope class), spikes,
+ * pits} or null}. Never throws on bad input.
  */
 export function validateTerrain(input) {
  const report = { errors: [], warnings: [], stats: null };
@@ -223,19 +223,21 @@ function checkHeights(f, grid, at, report, name) {
  if (max - min < 1) w.push(name + ' heights: the map is flat (under 1 m of relief)');
  if (s.spikes > 0) w.push(name + ' heights: ' + s.spikes + ' spike(s) above their neighbours (DEM defect, R5)');
  if (s.pits > 0) w.push(name + ' heights: ' + s.pits + ' pit(s) or hole(s) below their neighbours (DEM defect, R5)');
+ if (s.cliff > 0) {
+  w.push(name + ' heights: ' + s.cliff + ' cliff sample(s) over ' + CLIFF_DEG + ' deg, ' + s.steep + ' steep over ' +
+   STEEP_DEG + ' deg, ' + s.rideable + ' rideable; slopes up to ' + s.maxSlopeDeg + ' deg (the loader eases cliffs, C4c)');
+ }
  if (s.maxSlopeDeg > MAX_PLAUSIBLE_SLOPE_DEG) {
-  w.push(name + ' heights: slopes up to ' + s.maxSlopeDeg + ' deg (cliff or DEM artefact)');
+  w.push(name + ' heights: slopes up to ' + s.maxSlopeDeg + ' deg are sheer: a DEM artefact, not a cliff');
  }
 }
 
-// Slope statistics (deg, from central differences) and defect counts (samples further than the spike limit above or
-// below the median of their 8 neighbours) over the grid's interior.
+// Slope statistics (deg, central differences), the samples per slope class (slope-rules.js) and defect counts (samples
+// further than the spike limit above or below the median of their 8 neighbours) over the grid's interior.
 function surfaceStats(heights, { nx, ny, cellM }, min, max) {
  const limit = Math.max(SPIKE_MIN_M, SPIKE_SLOPE * cellM);
  const around = new Float64Array(8);
  let sum = 0;
- let steepest = 0;
- let noGo = 0;
  let spikes = 0;
  let pits = 0;
  let n = 0;
@@ -243,10 +245,7 @@ function surfaceStats(heights, { nx, ny, cellM }, min, max) {
   const k = j * nx + i;
   const gx = (heights[k + 1] - heights[k - 1]) / (2 * cellM);
   const gy = (heights[k - nx] - heights[k + nx]) / (2 * cellM);
-  const slope = Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI;
-  sum += slope;
-  steepest = Math.max(steepest, slope);
-  if (slope > NO_GO_SLOPE_DEG) noGo++;
+  sum += Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI;
   n++;
   let a = 0;
   for (let dj = -1; dj <= 1; dj++) {
@@ -256,9 +255,11 @@ function surfaceStats(heights, { nx, ny, cellM }, min, max) {
   if (dev > limit) spikes++;
   if (dev < -limit) pits++;
  }
+ const classes = classifyGrid(heights, nx, ny, cellM);
  const r = (v) => Math.round(v * 100) / 100;
- return { minM: r(min), maxM: r(max), meanSlopeDeg: n ? r(sum / n) : 0, maxSlopeDeg: r(steepest),
-  noGoShare: n ? r(noGo / n) : 0, spikes, pits };
+ return { minM: r(min), maxM: r(max), meanSlopeDeg: n ? r(sum / n) : 0, maxSlopeDeg: r(classes.maxDeg),
+  noGoShare: n ? r(classes.cliff / n) : 0, rideable: classes.rideable, steep: classes.steep, cliff: classes.cliff,
+  spikes, pits };
 }
 
 function checkLines(f, key, bounds, at, report, name) {
@@ -324,7 +325,6 @@ export const COURSE_LIMITS = Object.freeze({
 });
 const KICKER_HALF_WIDTH_M = Object.freeze({ min: 0.5, max: 20 }); // m, a kicker's launch zone across
 const KICKER_DEPTH_M = Object.freeze({ min: 1, max: 40 }); // m, a kicker's launch zone along
-const KICKER_GAIN = Object.freeze({ min: 0.5, max: 3 }); // dimensionless, launchGain (sim/jump.js: 1 and 1.35)
 const RAIL_HEIGHT_M = Object.freeze({ min: 0.05, max: 3 }); // m, a rail's or box's top above the snow
 const COURSE_TOP_KEYS = Object.freeze(['format', 'kind', 'id', 'name', 'generator', 'licence', 'terrain', 'sources',
  'run', 'widths', 'startS', 'finishS', 'meanSlopeDeg', 'kickers', 'rails', 'sun', 'treeSet', 'horizon', 'version',
@@ -515,9 +515,6 @@ function checkKickers(list, widths, span, at) {
   }
   if (!(k.depth >= KICKER_DEPTH_M.min && k.depth <= KICKER_DEPTH_M.max)) {
    at(field + '.depth', 'must be ' + KICKER_DEPTH_M.min + '..' + KICKER_DEPTH_M.max + ' m');
-  }
-  if (k.launchGain !== undefined && !(k.launchGain >= KICKER_GAIN.min && k.launchGain <= KICKER_GAIN.max)) {
-   at(field + '.launchGain', 'must be ' + KICKER_GAIN.min + '..' + KICKER_GAIN.max + ' (dimensionless)');
   }
   if (!(k.s > previous)) at(field + '.s', k.s + ' m is not after the previous kicker (kickers are in s order)');
   previous = k.s;

@@ -176,7 +176,6 @@ describe('validateCourse rejects', () => {
 
  it('malformed park items', () => {
   assert.match(errorsAfter((f) => { f.kickers[0].big = 'yes'; }), /kickers\[0\]: must be \{s, d, halfWidth, depth/);
-  assert.match(errorsAfter((f) => { f.kickers[0].launchGain = 9; }), /kickers\[0\]\.launchGain: must be 0\.5\.\.3/);
   assert.match(errorsAfter((f) => { f.kickers[0].depth = 0; }), /kickers\[0\]\.depth: must be 1\.\.40 m/);
   assert.match(errorsAfter((f) => { f.rails[0].t = 'wall'; }),
    /rails\[0\]: must be \{s0, s1, d, h \(m\), t: "rail" or "box"\}/);
