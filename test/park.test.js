@@ -123,7 +123,7 @@ describe('rails and boxes', () => {
     assert.ok(!grinding());
     assert.ok(st().y > RAILS[0].y1 - 0.5);
     assert.ok(st().score > 30, `score ${st().score}`);
-    assert.match(st().popup.text, /Rail/);
+    assert.match(st().popup.text, /^\+\d+p \S.* \d+ m$/);
     assert.equal(st().crashes, 0);
   });
 
@@ -134,7 +134,7 @@ describe('rails and boxes', () => {
     g.sim(0.1);
     assert.ok(grinding());
     g.sim(RAILS[i].len / 11 + 1.5);
-    assert.match(st().popup.text, /Box/);
+    assert.match(st().popup.text, /^\+\d+p \S.* \d+ m$/);
   });
 
   it('twin tip: grinding switch works as well', () => {

@@ -83,6 +83,7 @@ export function setStance(ui, session, env, storageKey, stance) {
  * rider.stanceStorageKey.
  */
 export function bindMenu(ui, session, env, hud, stanceKey) {
+ hud.session = session; // the popup names grinds by the rig
  ui.pb.addEventListener('click', () => setRig(ui, session, env, 'board'));
  ui.ps.addEventListener('click', () => setRig(ui, session, env, 'ski'));
  ui.sr.addEventListener('click', () => setStance(ui, session, env, stanceKey, 'regular'));
