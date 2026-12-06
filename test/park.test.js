@@ -119,11 +119,14 @@ describe('rails and boxes', () => {
   it('a grind carries the rider to the end, scores, and hops off cleanly', () => {
     onRail(0);
     g.set({ score: 0 });
+    g.game.events.clear();
     g.sim(RAILS[0].len / 11 + 1.5);
     assert.ok(!grinding());
     assert.ok(st().y > RAILS[0].y1 - 0.5);
     assert.ok(st().score > 30, `score ${st().score}`);
-    assert.match(st().popup.text, /Rail/);
+    assert.match(st().popup.text, /^\+\d+p \S.* \d+ m$/);
+    assert.equal(g.game.events.list('grindEnd').at(-1).kind, 'rail');
+    assert.equal(g.game.events.list('score').at(-1).kind, 'rail');
     assert.equal(st().crashes, 0);
   });
 
@@ -131,10 +134,13 @@ describe('rails and boxes', () => {
     const i = RAILS.findIndex((r) => r.t === 'box');
     onRail(i);
     g.set({ score: 0 });
+    g.game.events.clear();
     g.sim(0.1);
     assert.ok(grinding());
     g.sim(RAILS[i].len / 11 + 1.5);
-    assert.match(st().popup.text, /Box/);
+    assert.match(st().popup.text, /^\+\d+p \S.* \d+ m$/);
+    assert.equal(g.game.events.list('grindEnd').at(-1).kind, 'box');
+    assert.equal(g.game.events.list('score').at(-1).kind, 'box');
   });
 
   it('twin tip: grinding switch works as well', () => {
