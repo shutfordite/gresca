@@ -85,6 +85,19 @@ Updated 6 Dec 2026, round/2, on main after #107. Only the coordinator edits this
 ## In progress
 Round 1 merged 6 Dec (#107) without its iPad session: its verdicts below are still open. Round 2 is on `round/2`.
 
+| Stream | Package | Branch |
+|---|---|---|
+| S4 | **G7b** the whole mountain on the GPU (ADR 0015) | `s4/g7b-whole-mountain` |
+| S4 | **K4** park features on screen (spec v1.6) | `s4/k4-park-look` |
+| S4 | Test-health (QA): one game across camera modes; one real-map sun boot | `s4/test-health-2` |
+| S3 | **K5** grind poses | `s3/k5-grind-poses` |
+| S1 | **K6** grind trick names | `s1/k6-grind-names` |
+| S5 | **C4c** steepness and data defects (R5); `launchGain` removed | `s5/c4c-slope-rules` |
+| S2 | K-cover: landing and grind tunables tested, `railSegment` with the sim state | `s2/k-cover` |
+
+Held for Round 3: S2 ollie preload (needs a Shared crouch field), S3 deep powder pose (needs the A/B verdict),
+K-tuning (needs the park verdict).
+
 ## Next, in order
 - **Test-health (QA, Round 2):** `test/camera-follows-mode.test.js` rides one game across the camera modes instead of a
   game per mode (about 4 s saved; the suite is 6.4% over main after Round 1 and must pay it back).
