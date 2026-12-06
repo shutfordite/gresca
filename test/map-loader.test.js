@@ -75,6 +75,12 @@ const fresh = () => ({ terrain: structuredClone(PAIR.terrain), course: structure
 const world = loadMap(PAIR.terrain, PAIR.course);
 
 describe('loading a pair', () => {
+ it('reports the slope rules: the synthetic ground has no cliff, and every point has a class', () => {
+  assert.equal(world.slopes.before.cliff, 0);
+  assert.equal(world.slopes.spikesRepaired, 0);
+  assert.equal(world.slopes.classAt(pisteX(0), 0), 0, 'rideable');
+ });
+
  it('refuses a terrain file that does not validate, naming the file and field', () => {
   const { terrain, course } = fresh();
   terrain.heights.fnv1a32 = '00000000';

@@ -49,8 +49,7 @@
    "d": -4,
    "halfWidth": 3,
    "depth": 6,
-   "big": true,
-   "launchGain": 1.5
+   "big": true
   }
  ],
  "rails": [

@@ -3,7 +3,7 @@
 // plus the map's sun, horizon and credits. Pure and without fetch or timers: loadMapSteps() is a generator that
 // yields progress between chunks, so the caller (C4b) decides when to run each (docs/adr/0006, 0010; R1, R5).
 // Memory (El Tarter, 7 x 7 km at 10 m): the heights 2 MB, the course under 0.2 MB, the corridor tiles at most 2 MB,
-// the trees about 1 MB, the lookups 0.1 MB: about 6 MB held, 10 MB at the peak while decoding.
+// the trees about 1 MB, the lookups 0.1 MB, the slope classes 0.5 MB: about 6.5 MB held, 10 MB at the peak decoding.
 import { Terrain } from './terrain.js';
 import { createMapFrame } from './map-frame.js';
 import { Course, polylineCourseFromWorld } from './polyline-course.js';
@@ -14,6 +14,7 @@ import { decodeHeights } from './map-file/format.js';
 import { selectParts } from './map-file/course-run.js';
 import { validateTerrain, validateCourse, widthAtS } from './map-file/validate.js';
 import { NO_FEATURES, resolveFeatures } from './park-features.js';
+import { applySlopeRules, createSlopeClassLookup } from './slope-rules.js';
 
 /** m, the corridor's width past the piste's edge on each side: where the 2 m detail applies (R1, C4). */
 export const CORRIDOR_MARGIN_M = 150;
@@ -71,7 +72,8 @@ function buildCourse(terrainFile, courseFile, terrain, base) {
  * refiners (a list of (x, y) -> m, extra corridor refinements; see corridor-layer.js) and maxTiles (cache size).
  * The world: {id, name, frame, terrain, course, trees, treeCells, treeArr, corridor ({contains, prefetch, stats}),
  * sky ({sun: {azimuthDeg, elevationDeg} compass deg, horizon, treeSet}), piste ({difficulty}), credits ([string]),
- * licence, warnings}.
+ * licence, warnings, slopes ({classAt(x, y): SLOPE_CLASS of the file's data, before and after: counts per class
+ * and maxDeg, spikesRepaired}: slope-rules.js)}.
  * It has no H, M or layout: those are the procedural map's (view/colour-map.js reads them until D2).
  */
 export function* loadMapSteps(terrainInput, courseInput, opts = {}) {
@@ -85,7 +87,9 @@ export function* loadMapSteps(terrainInput, courseInput, opts = {}) {
 
  const { nx, ny, cellM } = terrainFile.grid;
  const frame = createMapFrame(terrainFile.frame);
- const base = Terrain.grid(decodeHeights(terrainFile), nx, ny, cellM, frame);
+ const heights = decodeHeights(terrainFile);
+ const rules = applySlopeRules(heights, nx, ny, cellM); // R5: repairs spikes and eases cliff faces, in place
+ const base = Terrain.grid(heights, nx, ny, cellM, frame);
  const corridor = createCorridorLayer({ frame, refiners: opts.refiners, maxTiles: opts.maxTiles });
  const hold = { course: null }; // set below: the groomed mask needs the course, the course needs the terrain
  const where = { s: 0, d: 0, tx: 0, ty: 0 };
@@ -111,6 +115,10 @@ export function* loadMapSteps(terrainInput, courseInput, opts = {}) {
   piste: Object.freeze({ difficulty: courseFile.run.difficulty }), // the run's OpenSkiMap difficulty ('advanced')
   credits: [...new Set(terrainFile.sources.map((s) => s.attribution))],
   licence: terrainFile.licence, warnings,
+  slopes: Object.freeze({
+   classAt: createSlopeClassLookup(rules.classes, nx, ny, cellM, frame),
+   before: rules.before, after: rules.after, spikesRepaired: rules.spikes,
+  }),
  };
 }
 
