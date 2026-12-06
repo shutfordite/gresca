@@ -10,7 +10,7 @@ import { createRng } from '../src/core/rng.js';
 import { NO_TREES } from '../src/world/build.js';
 import { DEFAULT_COURSE } from '../src/world/course.js';
 import { Terrain } from '../src/world/terrain.js';
-import { createRider, createSession } from '../src/sim/state.js';
+import { createRider, createSession, createSimState } from '../src/sim/state.js';
 import { step } from '../src/sim/step.js';
 import { railCheck, grindStep, grindStyle, FLAT_SNOW } from '../src/sim/grind.js';
 import { createSpray, sprayCount } from '../src/sim/particles.js';
@@ -187,7 +187,7 @@ describe('getting on and hitting the side', () => {
  function ride(course, rider, seconds, input = () => ({})) {
   const session = createSession();
   session.phase = 'run';
-  const state = { rider, session, spray: createSpray(createRng(5)), gradient: { gx: 0, gy: 0 } };
+  const state = createSimState(rider, session, createSpray(createRng(5)));
   const events = [];
   for (let i = 0; i < Math.round(seconds / SIM_DT); i++) {
    events.push(...step(state, { ...idle, ...input(rider, i) }, { terrain, trees: NO_TREES, course }, SIM_DT));
@@ -225,5 +225,32 @@ describe('getting on and hitting the side', () => {
    assert.equal(jumped.session.crashes, 0, 'ollied over the ' + f.profile);
    assert.ok(over.y > 100);
   }
+ });
+});
+
+describe('the grind tunables that were untested (GRIND.CRASH_PUSH, DROP_SIDE_SPEED, LIFT_MIN_SPEED)', () => {
+ const straight = () => feature([[0, 0, 0.6], [30, 0, 0.6]]);
+ // A flat start, then a drop of slope (m/m) over 6 m: a convex kink throwing the rider up at about 8 m/s x slope.
+ const kinked = (slope) => feature([[0, 0, 2], [5, 0, 2], [11, 0, 2 - 6 * slope]]);
+
+ it('a drop off the side leaves with about DROP_SIDE_SPEED sideways, to the side of the lean', () => {
+  const run = grindOn(straight(), 9, { input: { left: 1 } });
+  assert.equal(run.session.crashes, 0);
+  assert.equal(run.end.jumped, false);
+  assert.ok(run.rider.vy > 1.2 && run.rider.vy < 1.8, `${run.rider.vy.toFixed(2)} m/s to the left (1.5 m/s)`);
+  const right = grindOn(straight(), 9, { input: { right: 1 } });
+  assert.ok(right.rider.vy < -1.2 && right.rider.vy > -1.8, `${right.rider.vy.toFixed(2)} m/s to the right`);
+ });
+
+ it('losing the balance slowly is a drop, quickly a crash: CRASH_PUSH sits between the two', () => {
+  const crashes = (boardOff) => grindOn(straight(), 9, { boardOff, input: { left: 1 } }).session.crashes;
+  assert.equal(crashes(0), 0, 'lean alone');
+  assert.equal(crashes(0.2), 0, 'a little off the line');
+  assert.equal(crashes(0.58), 1, 'well off the line');
+ });
+
+ it('a convex kink lifts the rider only from LIFT_MIN_SPEED up', () => {
+  assert.equal(grindOn(kinked(0.08), 8).lifted, false, 'about 0.6 m/s up: stays on');
+  assert.equal(grindOn(kinked(0.2), 8).lifted, true, 'about 1.6 m/s up: thrown up');
  });
 });
