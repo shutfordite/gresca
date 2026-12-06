@@ -38,14 +38,16 @@
 // multiple of 90 degrees rounds in the last bits, and those differences carry along the ride. Since F6 they grow
 // faster: a carve turns at speed / radius, so a rounding difference in speed becomes one in heading, and the brake
 // snaps the equipment to the fall line's rounding; the worst is about 1e-8 after 30 s at 37, 150 and 300 degrees.
-// ROTATED_TOL keeps ten times that: an axis assumption left in the code differs by metres, not by 1e-7.
+// ROTATED_TOL keeps ten times that: an axis assumption left in the code differs by metres, not by 1e-7.// K5 re-recorded the anim hash only (the sim hash is the same, bit for bit): the rider's roll, comp and joints change on
+// a rail (50-50, boardslide and lipslide poses, lean, balance wobble, the skier's turn to face down the rail) and in a
+// brake (the ski brake and board toe-side brake pose fixes), so the draw lists of those frames differ.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { goldenTrace } from '../tools/golden-trace.mjs';
 import { MAP_ROTATION_DEG } from './harness.js';
 
 const GOLDEN_SIM_HASH = 'fd6b1ba3eb135541cfe87f23c86b2b5439d1806f7c568bb94caed75fce639910';
-const GOLDEN_ANIM_HASH = '6af3368be9b7e1565bda93dc0e2fbc255ef492d87b43d2b45246efdbb510d9b1';
+const GOLDEN_ANIM_HASH = '30fc61add7fc48fe1e3451274286ab404f3f0132b8f6e3e004cb7954fc10f7ac';
 const ROW_FIELDS = ['r', 'e', 'hud', 'dot', 'drawn', 'yaw', 'anim']; // what a row holds: each in one of the two hashes
 const ROTATED_DEG = MAP_ROTATION_DEG || 37; // deg, the placement the rotated rides use (npm run test:rotated sets it)
 const ROTATED_TOL = 1e-7; // m, m/s, rad, points, px: the most any number in the rotated trace may differ (was 1e-9)

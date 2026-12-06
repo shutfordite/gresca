@@ -1,5 +1,5 @@
 /*
- * Gresca · rider animation  v0.4.0
+ * Gresca · rider animation  v0.5.0
  * Pure maths on top of the Hanga Dawn spec (HANGA). No canvas, no DOM.
  * Loads in the browser (window.RiderAnim) and in Node (require), like the spec module.
  *
@@ -20,7 +20,7 @@ var HANGA = root.HANGA || (typeof require === 'function' ? require('./gresca-han
 var D2R = Math.PI / 180, R2D = 180 / Math.PI, LIVE = '__live';
 
 var RA = {
- version: '0.4.0',
+ version: '0.5.0',
  /* Every number here is a starting point to tune on a phone. */
  tune: {
   edgeFull: 0.6,       // rad of edge angle that counts as a full carve (turn = 1 for poseFor)
@@ -65,6 +65,19 @@ var RA = {
   fakieSmooth: 0.1,    // s, time constant of the fakie look easing in and out (entering and leaving switch)
   sideHold: 0.26,      // cos of the angle from travel the equipment must pass before the upper body's side flips
   flipMin: 0.15,       // rad, the flip angle past which the rider counts as flipping (tuck pose), about 9 deg
+  grindCrouch: 0.03,   // m, extra crouch on a rail or box (the knees take the vibration)
+  grindStyleSmooth: 0.12, // s, time constant of the boardslide and lipslide weights (the pose eases in and out)
+  grindTwistMax: 100,  // deg, most a skier's upper body turns against skis lying across a rail (to face down it)
+  grindLeanGain: 0.7,  // deg of body lean per deg of the rider's lean into a bend (AnimInput has none: the view passes it)
+  grindShift: 0.004,   // m of upper-body shift per deg of lean when the lean cannot be a roll (equipment across the rail)
+  balanceRoll: 12,     // deg, extra lean toward the side the balance is drifting to, at a full balance of 1
+  balanceSmooth: 0.08, // s, time constant of the balance read
+  wobbleHz: 2.5,       // Hz, the arms' wobble at a balance of 0 (it speeds up with the balance)
+  wobbleHzMax: 6,      // Hz, at a balance of 1
+  wobbleFrom: 0.15,    // balance (0..1) where the wobble starts
+  wobbleArm: 0.12,     // m, hands swing and rise this far at full wobble
+  wobbleSway: 0.025,   // m, the upper body sways this far at full wobble
+  fixSmooth: 0.1,      // s, time constant of the pose fixes (RA.poseFixes) easing in and out
   maxStep: 1 / 60      // s, springs are sub-stepped so a slow frame cannot blow them up
  },
  groups: {
@@ -81,6 +94,67 @@ var RA = {
    upper: ['neck', 'head', 'shF', 'shB', 'elbF', 'elbB', 'hanF', 'hanB'],
    hands: { hanF: [0, 1], hanB: [0, 1], elbF: [0, 0.5], elbB: [0, 0.5] },
    fwd: 0, hipsBack: 0
+  }
+ }
+};
+
+/*
+ * Grind style poses: joint offsets (m, spec rider space) added to the spec's 'grind' pose, at full weight. The spec has
+ * one grind (50-50), so the slides live here until S6 writes them into a spec version. Board joints F and B (front
+ * and back foot), skis L and R. Keys not in a rig's skeleton are not used.
+ */
+RA.grindPoses = {
+ board: {
+  '5050': { kneeF: [0.04, 0, 0], kneeB: [0.04, 0, 0] },
+  // across the rail, the chest along it: the lead arm reaches down the rail, the back arm out for balance, low hips
+  boardslide: {
+   hipF: [0, -0.03, 0], hipB: [0, -0.03, 0], hipC: [0, -0.03, 0], kneeF: [0.06, 0, 0.02], kneeB: [0.06, 0, -0.02],
+   hanF: [0.12, 0.04, 0.1], elbF: [0.06, 0.02, 0.05], hanB: [-0.06, 0.1, -0.12], elbB: [-0.03, 0.05, -0.06]
+  },
+  // the lip side: weight forward over the knees, both hands up and wide
+  lipslide: {
+   hipF: [0, -0.02, 0], hipB: [0, -0.02, 0], hipC: [0, -0.02, 0], kneeF: [0.1, 0, 0], kneeB: [0.1, 0, 0],
+   neck: [0.05, 0, 0], head: [0.05, 0, 0], shF: [0.05, 0, 0], shB: [0.05, 0, 0],
+   hanF: [0.08, 0.1, 0.1], elbF: [0.04, 0.05, 0.05], hanB: [0.05, 0.12, -0.14], elbB: [0.03, 0.06, -0.07]
+  }
+ },
+ ski: {
+  '5050': { kneeL: [-0.02, 0, 0.02], kneeR: [0.02, 0, 0.02] },
+  // skis across the rail and knees out wide, arms out for balance, hips low
+  boardslide: {
+   hipL: [0, -0.04, 0], hipR: [0, -0.04, 0], hipC: [0, -0.04, 0], kneeL: [-0.05, 0, 0.04], kneeR: [0.05, 0, 0.04],
+   hanL: [-0.1, 0.08, 0.04], elbL: [-0.05, 0.04, 0.02], hanR: [0.1, 0.08, 0.04], elbR: [0.05, 0.04, 0.02]
+  },
+  // the lip side: leaning back over the tails, hands high
+  lipslide: {
+   hipL: [0, -0.03, -0.04], hipR: [0, -0.03, -0.04], hipC: [0, -0.03, -0.04], kneeL: [-0.03, 0, 0.02],
+   kneeR: [0.03, 0, 0.02], neck: [0, 0, -0.05], head: [0, 0, -0.05], shL: [0, 0, -0.05], shR: [0, 0, -0.05],
+   hanL: [-0.12, 0.14, -0.02], elbL: [-0.06, 0.07, -0.03], hanR: [0.12, 0.14, -0.02], elbR: [0.06, 0.07, -0.03]
+  }
+ }
+};
+
+/*
+ * Pose tuning (the 27 Nov feedback): joint offsets (m, spec rider space) added while a spec pose is the current one,
+ * eased in and out with tune.fixSmooth. The board's toe-side brake knelt (hips and upper body too low, knees too far
+ * over the toes); the ski brake's legs read short (hips too low for the foot spread).
+ */
+RA.poseFixes = {
+ board: {
+  brakeToe: {
+   hipF: [-0.04, 0.1, 0], hipB: [-0.04, 0.1, 0], hipC: [-0.04, 0.1, 0], kneeF: [-0.1, 0.04, 0], kneeB: [-0.1, 0.04, 0],
+   neck: [-0.03, 0.1, 0], head: [-0.03, 0.1, 0], shF: [-0.03, 0.1, 0], shB: [-0.03, 0.1, 0],
+   elbF: [-0.02, 0.1, 0], elbB: [-0.02, 0.1, 0], hanF: [-0.02, 0.08, 0], hanB: [-0.02, 0.08, 0]
+  }
+ },
+ ski: {
+  brakeL: {
+   hipL: [0, 0.07, 0], hipR: [0, 0.07, 0], hipC: [0, 0.07, 0], neck: [0, 0.07, 0], head: [0, 0.07, 0],
+   shL: [0, 0.07, 0], shR: [0, 0.07, 0], elbL: [0, 0.07, 0], elbR: [0, 0.07, 0], hanL: [0, 0.07, 0], hanR: [0, 0.07, 0]
+  },
+  brakeR: {
+   hipL: [0, 0.07, 0], hipR: [0, 0.07, 0], hipC: [0, 0.07, 0], neck: [0, 0.07, 0], head: [0, 0.07, 0],
+   shL: [0, 0.07, 0], shR: [0, 0.07, 0], elbL: [0, 0.07, 0], elbR: [0, 0.07, 0], hanL: [0, 0.07, 0], hanR: [0, 0.07, 0]
   }
  }
 };
@@ -116,6 +190,13 @@ RA.create = function (rig) {
   unweightT: 1e9,
   rise: 0,
   skidW: 0,
+  grindLean: 0,
+  noseLeft: 1,
+  grindW: 0,
+  fix: {},
+  slideB: 0,
+  slideL: 0,
+  bal: 0,
   bodyPitch: 0,
   flipping: false,
   roll: 0,
@@ -157,11 +238,26 @@ function spring(x, v, rest, hz, zeta, force, dt) {
  *               it the look swaps only once the fall line is fakieHyst past the board's line (no flicker)
  *   feetAccelUp m/s², vertical acceleration of the ground under the feet (0 in the air)
  *   slopeDeg, meanSlopeDeg   local slope and the map's mean gradient
+ *   grindStyle  AnimInput.grindStyle: '5050' | 'boardslide' | 'lipslide', read while grinding
+ *   grindLean   rad, optional: the rider's lean into a bend on a rail (RiderState.grind.lean), + leans left
+ *   grindBalance  -1..1, optional: how far off balance on a rail (RiderState.grind.balance), + drifts to the left
  * }
  */
 RA.update = function (s, inp, dt) {
  var T = RA.tune, rig = s.rig, onSnow = !inp.airborne && !inp.wiped && !inp.grinding, k;
+ var gr = !!inp.grinding && !inp.wiped, gk = Math.min(1, dt / T.grindStyleSmooth);
  s.time += dt;
+ // grind style weights (0..1): the slide poses ease in from the 50-50; the balance is read smoothed
+ s.grindW += ((gr ? 1 : 0) - s.grindW) * gk;
+ s.slideB += ((gr && inp.grindStyle === 'boardslide' ? 1 : 0) - s.slideB) * gk;
+ s.slideL += ((gr && inp.grindStyle === 'lipslide' ? 1 : 0) - s.slideL) * gk;
+ s.bal += ((gr ? inp.grindBalance || 0 : 0) - s.bal) * Math.min(1, dt / T.balanceSmooth);
+ if (s.grindW < 1e-3) { s.grindW = 0; s.bal = 0; }
+ if (s.slideB < 1e-3) s.slideB = 0;
+ if (s.slideL < 1e-3) s.slideL = 0;
+ var fixes = RA.poseFixes[rig];
+ for (k in fixes) s.fix[k] = (s.fix[k] || 0) + ((s.pose === k ? 1 : 0) - (s.fix[k] || 0)) * Math.min(1, dt / T.fixSmooth);
+ var slideW = Math.min(1, s.slideB + s.slideL);
 
  // ---- 1. pose state machine (spec: rider.timing, HANGA.poseFor, HANGA.blendTime) ----
  // edge + is a left turn of the equipment (world, counter-clockwise), the pose's turn is - to the left in travel
@@ -219,7 +315,7 @@ RA.update = function (s, inp, dt) {
  var bk = inp.braking && onSnow ? 1 : 0, twistT = 0, raw = 0, tau = T.twistSmooth, lim = T.twistMax;
  s.brakeW += (bk - s.brakeW) * Math.min(1, dt / T.brakeSmooth);
  if (s.brakeW < 1e-3) { s.brakeW = 0; if (!bk) s.brakeSide = null; }
- if (onSnow && inp.facing != null && inp.travelDir != null) {
+ if ((onSnow || gr) && inp.facing != null && inp.travelDir != null) {
   var c = Math.cos(inp.facing - inp.travelDir);
   if (!s.lookSide) s.lookSide = inp.riderSide || 1;
   else if (s.brakeW === 0 && !bk) { if (c > T.sideHold) s.lookSide = 1; else if (c < -T.sideHold) s.lookSide = -1; }
@@ -229,6 +325,9 @@ RA.update = function (s, inp, dt) {
   else ahead = s.ahead;
   raw = wrapRad(ahead - inp.facing) * R2D;
   lim = T.twistMax + s.brakeW * (T.brakeTwistMax - T.twistMax);
+  // a rail: a skier across it turns to face down it; a boarder across it already stands facing along it (the chest is
+  // square to the board), so the upper body does not turn at all
+  if (gr) lim = rig === 'ski' ? T.twistMax + slideW * (T.grindTwistMax - T.twistMax) : T.twistMax * (1 - slideW);
   tau = T.twistSmooth + s.brakeW * (T.brakeTwistSmooth - T.twistSmooth);
   twistT = clamp(raw, -lim, lim);
   // which way the ski tips turn (the board always skids on its heel edge), kept for the whole brake: from the first
@@ -257,7 +356,14 @@ RA.update = function (s, inp, dt) {
  // left turn, so the lean is toward the rider's -x (positive roll) when the rider's +x is on the right of travel.
  var speedW = smooth(clamp(((inp.speed || 0) - T.leanSpeedMin) / (T.leanSpeedFull - T.leanSpeedMin), 0, 1));
  var lean = onSnow ? clamp(T.edgeLean * R2D * edge * speedW * (1 - T.skidCounter * s.skidW), -T.leanMax, T.leanMax) : 0;
- var rollT = lean * (inp.riderSide || 1);
+ // On a rail the lean is the rider's into the bend plus the way the balance is drifting (both + to the left of travel).
+ // With the equipment across the rail a roll would tip the rider along it, so that part leans over the equipment
+ // instead (s.grindLean, deg, applied in applyBody as a shift toward the side of travel the nose points to).
+ var gl = gr ? T.grindLeanGain * R2D * (inp.grindLean || 0) + T.balanceRoll * s.bal : 0;
+ gl = clamp(gl, -T.leanMax, T.leanMax);
+ s.grindLean = gl * slideW;
+ s.noseLeft = inp.facing != null && inp.travelDir != null && Math.sin(inp.facing - inp.travelDir) < 0 ? -1 : 1;
+ var rollT = (lean + gl * (1 - slideW)) * (inp.riderSide || 1);
  // Unweighting: as the edge passes through flat from one turn to the other the body rises, a half sine over
  // unweightTime, and sinks into the new turn. Counts only after the edge reached unweightMinEdge on one side.
  if (onSnow && speedW > 0) {
@@ -279,7 +385,7 @@ RA.update = function (s, inp, dt) {
    rest = clamp(T.steepPerDeg * ((inp.slopeDeg || 0) - (inp.meanSlopeDeg || 0)), T.steepMin, T.steepMax) +
           T.tuckDepth * clamp(((inp.speed || 0) - T.tuckFrom) / (T.tuckTo - T.tuckFrom), 0, 1) + T.skidSit * s.skidW;
    force = clamp(inp.feetAccelUp || 0, -T.feetAccelMax, T.feetAccelMax);
-  }
+  } else if (gr) rest = T.grindCrouch;
   for (i = 0; i < sub; i++) {
    r = spring(s.roll, s.rollV, rollT, T.rollHz, T.rollZeta, 0, h); s.roll = r[0]; s.rollV = r[1];
    r = spring(s.comp, s.compV, rest, T.compHz, T.compZeta, force, h); s.comp = r[0]; s.compV = r[1];
@@ -291,6 +397,31 @@ RA.update = function (s, inp, dt) {
  s.J = RA.applyBody(s, inp, onSnow);
  return s;
 };
+
+/* On a rail: the style's joint offsets, the lean over the equipment when it lies across the rail, the balance wobble. */
+function applyGrind(s, J, g) {
+ var T = RA.tune, table = RA.grindPoses[s.rig], a = Math.abs(s.bal), k, j, d;
+ var w = { '5050': s.grindW * (1 - Math.min(1, s.slideB + s.slideL)), boardslide: s.slideB, lipslide: s.slideL }, st;
+ for (st in w) {
+  if (!w[st]) continue;
+  for (j in table[st]) { d = table[st][j]; for (k = 0; k < 3; k++) J[j][k] += d[k] * w[st]; }
+ }
+ // lean across the rail: the upper body shifts along the equipment, the hips a little the other way
+ var shift = s.grindLean * s.noseLeft * T.grindShift;
+ g.upper.forEach(function (n) { J[n][2] += shift; });
+ g.hips.forEach(function (n) { J[n][2] -= 0.4 * shift; });
+ // balance wobble: the hands swing and rise, the upper body sways, faster the closer to falling
+ var m = clamp((a - T.wobbleFrom) / (1 - T.wobbleFrom), 0, 1);
+ if (m > 0) {
+  var ph = 2 * Math.PI * (T.wobbleHz + (T.wobbleHzMax - T.wobbleHz) * m) * s.time, sw = Math.sin(ph);
+  g.upper.forEach(function (n) { J[n][0] += T.wobbleSway * m * sw; });
+  for (k in g.hands) {
+   var side = g.hands[k][0] || 1;
+   J[k][1] += T.wobbleArm * m * (0.5 + 0.5 * Math.sin(ph + side));
+   J[k][0] += T.wobbleArm * m * Math.cos(ph + side);
+  }
+ }
+}
 
 /* Body dynamics as joint offsets on top of the blended pose. */
 RA.applyBody = function (s, inp, onSnow) {
@@ -304,8 +435,15 @@ RA.applyBody = function (s, inp, onSnow) {
   var b = T.breathe * Math.sin(2 * Math.PI * T.breatheHz * s.time);
   g.upper.forEach(function (j) { J[j][1] += b; });
  }
- if (!onSnow) return J;
- if (inp.powderPose && inp.sink > 0) {
+ var fixes = RA.poseFixes[s.rig], fk, fj, fd;
+ for (fk in fixes) {
+  if (!(s.fix[fk] > 1e-3)) continue;
+  for (fj in fixes[fk]) { fd = fixes[fk][fj]; for (k = 0; k < 3; k++) J[fj][k] += fd[k] * s.fix[fk]; }
+ }
+ var gr = s.grindW > 0 && !!inp.grinding;
+ if (gr) applyGrind(s, J, g);
+ if (!onSnow && !gr) return J;
+ if (onSnow && inp.powderPose && inp.sink > 0) {
   // Spike: deep powder. A subtle, B stronger: the hips and knees drop, the upper body leans back.
   var pw = clamp(inp.sink / 0.5, 0, 1) * (inp.powderPose > 1 ? 1 : 0.5), pk;
   for (pk = 0; pk < g.hips.length; pk++) { J[g.hips[pk]][1] -= 0.12 * pw; J[g.hips[pk]][f] -= 0.15 * pw; }
@@ -316,7 +454,7 @@ RA.applyBody = function (s, inp, onSnow) {
  var sr = Math.sin(s.roll * D2R), hipY = J.hipC[1];
  g.upper.forEach(function (j) { J[j][0] += (J[j][1] - hipY) * sr * T.angulation; });
  // Skis: the inside ski runs ahead (the L joints are on the rider's -x, where the body leans for a + roll).
- if (s.rig === 'ski') {
+ if (onSnow && s.rig === 'ski') {
   var lead = clamp(s.roll / T.leanMax, -1, 1) * T.skiLead;
   for (k = 0; k < 2; k++) {
    var ahead = Math.max(0, k ? -lead : lead), joints = g.lead[k];
@@ -325,7 +463,7 @@ RA.applyBody = function (s, inp, onSnow) {
  }
  // Board: the shoulders lead into the turn. The rider faces +x and travels along +z (riderSide 1) or -z (-1), so the
  // leading side is F or B; s.turn is + toward the rider's +x, so the leading side moves with it and the other against.
- if (s.rig === 'board') {
+ if (onSnow && s.rig === 'board') {
   var fwdSide = (s.riderSide || 1) > 0, ld = T.boardLead * s.turn * (1 - s.brakeW);
   [['shF', 'shB'], ['elbF', 'elbB'], ['hanF', 'hanB']].forEach(function (pair) {
    J[pair[fwdSide ? 0 : 1]][0] += ld;
