@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { load } from './harness.js';
 
 const NAMES = ['ride-board', 'ride-ski', 'carve-board', 'carve-ski', 'brake',
- 'switch-ski-left', 'switch-ski-right', 'kicker-air', 'flip', 'grind'];
+ 'switch-ski-left', 'switch-ski-right', 'kicker-air', 'flip', 'grind',
+ 'grind-boardslide', 'grind-lipslide'];
 const ROTATIONS = [0, 37]; // deg: the default placement and an arbitrary one (always checked, with npm test alone)
 
 // What each scene must show, as a check of the façade's state().
@@ -21,6 +22,8 @@ const EXPECT = {
  'kicker-air': (s) => s.z >= 1 && s.fromKicker,
  'flip': (s) => s.z >= 2 && s.fromKicker,
  'grind': (s) => s.grinding,
+ 'grind-boardslide': (s) => s.grinding && s.grind.style === 'boardslide',
+ 'grind-lipslide': (s) => s.grinding && s.grind.style === 'lipslide',
 };
 
 describe('scenes', () => {
