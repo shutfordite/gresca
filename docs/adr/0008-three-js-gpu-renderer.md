@@ -2,6 +2,7 @@
 
 Date: 21 Nov 2026. Status: accepted (owner, 21 Nov 2026: 50 to 60 fps on the iPad, "a big improvement"). Since E1a the
 GPU renderer is the default; `?renderer=cpu` (and any device without WebGL2) draws with the CPU raycaster.
+Amended by ADR 0014 (accepted 6 Dec): the CPU raycaster is a frozen fallback that keeps working but gets no new looks.
 
 ## Context
 The terrain is drawn by a CPU voxel raycaster (`src/view/draw.js`): at most 360 columns, scaled up to the screen

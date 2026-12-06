@@ -9,6 +9,8 @@
   fields; `test/look-lint.test.js` checks. S3 and S4 meet only through `look.rider.project(rig, pose, view)`.
 - Check a look change in `lab.html` (every pose, rig, yaw and pitch, tones, sprites, roles).
 - No per-frame allocations in the raycast, tree or sprite loops: reuse the buffers in `view-state.js`.
+- The CPU raycaster (`draw.js`, `colour-map.js`, `paint-window.js`, `sprites.js`) is a frozen fallback (ADR 0014):
+  keep it working and its tests passing, but add no new looks to it; new features are drawn on the GPU only.
 - World frame (ADR 0005): positions are ENU metres and headings counter-clockwise from east, so screen-right is
   clockwise. The colour map is a texture on the map's grid: reach it through `view.mapFrame`, never by world x, y.
   Compass degrees only at the spec boundary (`camCompass()`, the sun).

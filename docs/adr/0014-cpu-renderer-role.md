@@ -1,6 +1,6 @@
 # ADR 0014: the CPU renderer's role
 
-Date: 28 Nov 2026. Status: proposed (G4), waiting on the owner's answer in Round 1.
+Date: 28 Nov 2026. Status: accepted (owner, 6 Dec 2026: "frozen fallback").
 
 ## Context
 The GPU terrain (three.js, ADR 0008) is the default since E1a, accepted on the iPad at 50 to 60 fps. The CPU
@@ -12,7 +12,7 @@ browser that runs the game well (iPad Safari, desktop Chrome, Firefox, Safari) h
 
 The Node test suite rides the sim and the CPU view without a GPU; that does not depend on players seeing it.
 
-## Decision (recommended)
+## Decision
 The GPU renderer is the game. The CPU raycaster becomes a **frozen fallback**:
 - It keeps working: shown when WebGL2 is missing or the context can't be made, and ridden by the Node suite and
   `npm run shot`.

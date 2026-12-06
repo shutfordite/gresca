@@ -2,7 +2,7 @@
 
 The one place to find where the work stands. Read this first in a new thread, then `docs/ROADMAP.md` for the
 order and `AGENTS.md` for the rules. Repo docs are canonical; the claude.ai project docs only point here.
-Updated 28 Nov 2026, round/1 (Round 1 PR) on main after #105. Only the coordinator edits this file (AGENTS.md).
+Updated 6 Dec 2026, round/2, on main after #107. Only the coordinator edits this file (AGENTS.md).
 
 ## Done
 | Package | PR |
@@ -79,15 +79,16 @@ Updated 28 Nov 2026, round/1 (Round 1 PR) on main after #105. Only the coordinat
 | **G3** idle frames: no sim step or draw while paused, hidden or behind Controls (one still frame on resize, renderer swap or return); the menu draws for 2 s after a change. `Gresca.draws()` | #101 |
 | G1-prep: the spray is reached only through `sim/particles.js` (`createSpray`, `clearSpray`, `stepSpray`, `sprayCount`, `sprayCopies`) | #98 |
 | G1 spray as a fixed pool; C4b-menu credits show once; X3 one PR per round with a QA gate | #103, #104, #105 |
-| **Round 1** (28 Nov): `flips` on events and trick names in `src/ui/`; the Look picks the loaded map's sun (El Tarter 110°); spray/powder fill styles cached (frame garbage measured); ski lead loop; ADR 0015 and `world/height-tiles.js` (G7a); spec v1.6 park look (K4a/V2); **K1** park shapes and the play mountain's park; **K2** world-height flight and landing impact; **K3** grind physics on polylines; spike `?spike=powder-pose`; ADR 0014 proposed (G4) | Round 1 PR |
+| **Round 1** (28 Nov): `flips` on events and trick names in `src/ui/`; the Look picks the loaded map's sun (El Tarter 110°); spray/powder fill styles cached (frame garbage measured); ski lead loop; ADR 0015 and `world/height-tiles.js` (G7a); spec v1.6 park look (K4a/V2); **K1** park shapes and the play mountain's park; **K2** world-height flight and landing impact; **K3** grind physics on polylines; spike `?spike=powder-pose`; ADR 0014 proposed (G4); the park drawn on both renderers (park-visible) | #107 |
+| G4: ADR 0014 accepted (owner, 6 Dec), the CPU renderer a frozen fallback | Round 2 |
 
 ## In progress
-Round 1 PR, waiting on the owner's iPad session and merge. No stream branches open beyond it.
+Round 1 merged 6 Dec (#107) without its iPad session: its verdicts below are still open. Round 2 is on `round/2`.
 
 ## Next, in order
 - **Test-health (QA, Round 2):** `test/camera-follows-mode.test.js` rides one game across the camera modes instead of a
   game per mode (about 4 s saved; the suite is 6.4% over main after Round 1 and must pay it back).
-- **G4** answer (ADR 0014, proposed: CPU renderer frozen fallback), then **G7b** (S4: clipmap sampling of the height
+- **G7b** (G4 answered 6 Dec: ADR 0014 accepted, CPU renderer a frozen fallback) (S4: clipmap sampling of the height
   tiles, `paint-window.js` gone in GPU mode; the open questions in the Debt row below), with **G8** bakes in a worker
   alongside; then G5 and G6.
 - **K4** (S4) park features on screen from spec v1.6 (rails and boxes as GPU meshes, jumps with dye lines; piste
@@ -110,7 +111,6 @@ Verdicts and one-tap jobs only; everything else is the agents'. The coordinator 
 | **Àliga as a ride** (C4b, #79, #82, #102): speed, the view from the start, load time (now in parallel); do the edge poles make it easy to follow (20 m apart)? | Main preview: pick El Tarter · Àliga in the menu | 27 Nov |
 | **Map picker** (#99): does it read well; is one-tap Credits OK? Pause, rotate and app-switch keep the frozen frame (#101)? | Main preview | 27 Nov |
 | **Camera modes** (CV2, CV3): do B and C frame well; is the rider tap easy to hit with no accidental switches? Which mode is the default? | Main preview, tap the rider | 27 Nov |
-| **G4: the CPU renderer's role** (before G5 and G6) | Is a device without WebGL2 still worth drawing for, or is the CPU raycaster a frozen fallback with no new looks? Recommendation: frozen fallback (ADR 0014, proposed in Round 1) | 27 Nov |
 | **The park** (K1–K3, Round 1): the gentle park pitch (3–13°, steep finish only; owner chose "ride it as built first"); jumps land soft at their run-in speed?; hard landings' speed cost and `CRASH_IMPACT` (26 m/s now, about a 22 m drop to flat; proposal 15); grind balance drift and drop-off (a held steer drops you in about 1 s); rails and boxes still drawn plain until K4 | Round 1 preview, ride the play mountain top to bottom | 28 Nov |
 | **El Tarter's dawn light** (decision 6, Round 1): sun and shadows from 110° | Round 1 preview, El Tarter · Àliga | 28 Nov |
 | **Park palette** (spec v1.6, K4a): lip and knuckle lines, takeoff and landing snow, box colours, the deeper yellow pole | The board `docs/art/v1.6/park.png` on `round/1` | 28 Nov |
@@ -132,7 +132,6 @@ its PR; the coordinator adds rows from reviews and raises any row older than a w
 | The view keeps the spec's clockwise sign for `pathTurn` and `riderYaw` (#58); tidy it | S3 | #58 | optional |
 | The design canvas copy of the art spec (claude.ai "Gresca Rider Style Prototypes") must be re-synced after every spec version | S6 | #18 | each spec version |
 | Deep powder pose: a spike (`?spike=powder-pose`, `powder-pose2`) waits on the owner's pick; no scene has deep powder for shots | S3, Shared (`scenes.js`) | #84, Round 1 | after the verdict |
-| The CPU colour map has no powder look (only the GPU shader shades light and deep snow); the rider, spray and trench work on both | S4 | #89 | before CPU fallback is shown to players, or E4 |
 | Analog steer on touch: the edge now builds with the steer held, but touch sends 0 or 1, so a light touch can't ask for a gentle edge | S1 | #88 | after the handling verdict |
 | Golden and `events.test.js` autopilots aim 8 m ahead with bang-bang steering, tuned to H2's edge rate: a sensitivity change can send them off the piste again. A proportional pilot would make them robust | S5 (tools), S2 | #88 | next feel change to `edgeRate` or `yawLag` |
 | `rotated.test.js` tolerance raised from 1e-9 to 1e-8 (turn-rate inertia grows rounding faster); a more stable comparison (shorter run, or s/d at checkpoints) could restore 1e-9 | S2 | #88 | next sim package |
@@ -146,9 +145,7 @@ its PR; the coordinator adds rows from reviews and raises any row older than a w
 | The rider tap box is estimated from the camera (boots to 1.9 m), so it stays at the boots in a jump | S1, S4 | #95 | G6 |
 | Park: the mega ramp lands at 6.6 m/s (under the 7 m/s soft limit) and L/XL landing slopes are within about 18° of the descent angle, held by the landing-height cap of 10 in `core/contracts.js` | Shared, S5 | Round 1 K1 | K-tuning after the park ride |
 | The map picker is a frozen catalog in `src/ui/map-catalog.js`; two `styles/menu.css` lines are over 120 characters | S1 | #99 | U (map search); next S1 PR |
-| `?renderer=cpu` fetches three.js it doesn't use (preloaded for the GPU default); preloading the map files from `<head>` is left | Shared | #102 | G4 (if the CPU renderer stays a fallback) |
 | G7b open questions (ADR 0015): the mesh past the map's edge; which levels relief, groomed, sun visibility and piste get rings at; spreading tile builds over frames; what the CPU fallback draws after a lost context if G5 drops the colour map | S4 | Round 1 G7a | G7b brief |
-| CPU raycast and trees allocate about 314 KB a frame through boxed `terrain.height` results | S5 | Round 1 | only if ADR 0014 keeps the CPU renderer live; else won't do |
 | `test/page.test.js` `PENDING_ROOTS` still lists `map-loader.js`, loaded since C4b | Shared | Round 1 | next page.test change |
 | `state.railSegment` is made lazily in `sim/step.js`: make it with the sim state | S2, Shared | Round 1 K3 | next sim package |
 | `launchGain` is still in the world data and its validator, unused since K2 | S5 | Round 1 K2 | next S5 package |

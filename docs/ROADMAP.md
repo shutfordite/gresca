@@ -241,6 +241,11 @@ D0 decides whether search covers any place or only the baked catalog.
    sizes tables and landings against it (`sim/jump.js` documents the model).
 4. **G4 is asked with ADR 0014 proposed** (frozen CPU fallback); ADR 0015 (whole-mountain tiles) assumes it.
 
+## Decisions (owner, 6 Dec)
+1. **G4: the CPU renderer is a frozen fallback** (ADR 0014 accepted). It keeps working (no WebGL2, a lost context,
+   the Node suite and `npm run shot`) but gets no new looks; GPU-only features are not ported, and its Debt rows
+   close as "won't do". G7b, G5 and G6 build on this.
+
 ## K: a real snow park (next to take, owner 26 Nov)
 Today a kicker is a launch zone (`Course.kickerAt`) with a speed gain, stamped as a bump on the procedural maps only;
 the jump is a height above whatever snow is underneath, so there is no landing to aim for and landing on a slope
