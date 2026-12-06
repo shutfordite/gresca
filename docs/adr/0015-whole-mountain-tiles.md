@@ -60,10 +60,10 @@ The tile memory does not grow with the map: a 20 × 20 km map costs the same GPU
 terrain file's own heights grow, 4 B a sample, capped by ADR 0006's 2048 × 2048). `test/height-tiles.test.js` checks
 the computed figure for a synthetic 7 × 7 km map against the heights' 2 MiB share of this budget.
 
-## Assumption on G4 (owner decision pending)
-G4 is assumed to make the CPU raycaster a **frozen fallback**: it keeps today's 1000 × 2450 m window and colour map,
+## G4 (owner, 6 Dec: ADR 0014 accepted)
+G4 makes the CPU raycaster a **frozen fallback**: it keeps today's 1000 × 2450 m window and colour map,
 built only when it draws (no WebGL2, `?renderer=cpu`, or a lost context), and gets no whole mountain. G7b moves the
-window's code under the CPU path; the GPU path never builds it. If the owner chooses otherwise:
+window's code under the CPU path; the GPU path never builds it. The alternatives the owner turned down:
 - **No CPU renderer at all:** the window and colour map go entirely; a lost context shows the last frame until the
   context returns; the Node suite keeps riding the sim and the view's pure parts, and loses the CPU picture checks.
 - **A CPU renderer kept equal:** it would need the colour map tiled the same way (1 m colour over 7 × 7 km is 196 MB),
