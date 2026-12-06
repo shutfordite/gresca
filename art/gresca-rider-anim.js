@@ -68,8 +68,8 @@ var RA = {
   grindCrouch: 0.03,   // m, extra crouch on a rail or box (the knees take the vibration)
   grindStyleSmooth: 0.12, // s, time constant of the boardslide and lipslide weights (the pose eases in and out)
   grindTwistMax: 100,  // deg, most a skier's upper body turns against skis lying across a rail (to face down it)
-  grindLeanGain: 0.7,  // deg of body lean per deg of the rider's lean into a bend (AnimInput has none: the view passes it)
-  grindShift: 0.004,   // m of upper-body shift per deg of lean when the lean cannot be a roll (equipment across the rail)
+  grindLeanGain: 0.7,  // deg of body lean per deg of the rider's lean into a bend (the view passes it, not AnimInput)
+  grindShift: 0.004,   // m of upper-body shift per deg of lean when it cannot be a roll (equipment across the rail)
   balanceRoll: 12,     // deg, extra lean toward the side the balance is drifting to, at a full balance of 1
   balanceSmooth: 0.08, // s, time constant of the balance read
   wobbleHz: 2.5,       // Hz, the arms' wobble at a balance of 0 (it speeds up with the balance)
@@ -256,7 +256,9 @@ RA.update = function (s, inp, dt) {
  if (s.slideB < 1e-3) s.slideB = 0;
  if (s.slideL < 1e-3) s.slideL = 0;
  var fixes = RA.poseFixes[rig];
- for (k in fixes) s.fix[k] = (s.fix[k] || 0) + ((s.pose === k ? 1 : 0) - (s.fix[k] || 0)) * Math.min(1, dt / T.fixSmooth);
+ for (k in fixes) {
+  s.fix[k] = (s.fix[k] || 0) + ((s.pose === k ? 1 : 0) - (s.fix[k] || 0)) * Math.min(1, dt / T.fixSmooth);
+ }
  var slideW = Math.min(1, s.slideB + s.slideL);
 
  // ---- 1. pose state machine (spec: rider.timing, HANGA.poseFor, HANGA.blendTime) ----
@@ -398,7 +400,7 @@ RA.update = function (s, inp, dt) {
  return s;
 };
 
-/* On a rail: the style's joint offsets, the lean over the equipment when it lies across the rail, the balance wobble. */
+/* On a rail: the style's joint offsets, the lean over equipment lying across it, the balance wobble. */
 function applyGrind(s, J, g) {
  var T = RA.tune, table = RA.grindPoses[s.rig], a = Math.abs(s.bal), k, j, d;
  var w = { '5050': s.grindW * (1 - Math.min(1, s.slideB + s.slideL)), boardslide: s.slideB, lipslide: s.slideL }, st;

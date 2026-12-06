@@ -12,7 +12,7 @@ const RA = require('../art/gresca-rider-anim.js');
 const DT = 1 / 60;
 const HALF_PI = Math.PI / 2;
 
-// Rail input: travelling along +x; facing across it for a slide (board nose or skis left of travel), along it for 50-50.
+// Rail input: travelling along +x; facing across it for a slide (nose left of travel), along it for 50-50.
 const rail = (style, o = {}) => Object.assign({
  wiped: false, grinding: true, airborne: false, braking: false, approach: false, landed: false, impact: 0, speed: 8,
  edge: 0, skid: 0, riderSide: 1, feetAccelUp: 0, slopeDeg: 10, meanSlopeDeg: 10, grindStyle: style,
@@ -22,7 +22,9 @@ function run(s, inp, sec) {
  for (let t = 0; t < sec - 1e-9; t += DT) RA.update(s, typeof inp === 'function' ? inp(t) : inp, DT);
  return s;
 }
-const dist = (a, b) => Object.keys(a.J).reduce((m, k) => Math.max(m, Math.hypot(...a.J[k].map((v, i) => v - b.J[k][i]))), 0);
+// the largest distance (m) any joint is apart between two animations
+const dist = (a, b) => Object.keys(a.J).reduce(
+ (m, k) => Math.max(m, Math.hypot(...a.J[k].map((v, i) => v - b.J[k][i]))), 0);
 
 for (const rig of ['board', 'ski']) {
  test(`${rig}: the three grinds are three different poses`, () => {
@@ -61,7 +63,11 @@ for (const rig of ['board', 'ski']) {
    const s = run(RA.create(rig), rail('5050', { grindBalance: bal }), 1);
    const k = rig === 'board' ? 'hanF' : 'hanL';
    let lo = 1e9, hi = -1e9;
-   for (let i = 0; i < 40; i++) { RA.update(s, rail('5050', { grindBalance: bal }), DT); lo = Math.min(lo, s.J[k][0]); hi = Math.max(hi, s.J[k][0]); }
+   for (let i = 0; i < 40; i++) {
+    RA.update(s, rail('5050', { grindBalance: bal }), DT);
+    lo = Math.min(lo, s.J[k][0]);
+    hi = Math.max(hi, s.J[k][0]);
+   }
    return hi - lo;
   };
   assert.ok(swing(0) < 0.005, 'steady when centred');
