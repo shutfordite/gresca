@@ -9,7 +9,7 @@ import { SIM_DT, RIGS } from '../src/core/config.js';
 import { createRng } from '../src/core/rng.js';
 import { NO_TREES } from '../src/world/build.js';
 import { Terrain } from '../src/world/terrain.js';
-import { createRider, createSession } from '../src/sim/state.js';
+import { createRider, createSession, createSimState } from '../src/sim/state.js';
 import { step } from '../src/sim/step.js';
 import { EDGE } from '../src/sim/tuning.js';
 import { sinkFor, edgeHold, powderDrag } from '../src/sim/contact.js';
@@ -37,7 +37,7 @@ function ride(terrain, { rig = 'board', speed = 10, heading = DOWN } = {}) {
  const session = createSession();
  session.rig = rig;
  session.phase = 'run';
- const state = { rider, session, spray: createSpray(createRng(1)), gradient: { gx: 0, gy: 0 } };
+ const state = createSimState(rider, session, createSpray(createRng(1)));
  const world = { terrain, trees: NO_TREES };
  return {
   rider,

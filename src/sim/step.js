@@ -3,7 +3,7 @@ import { RIGS, GRAVITY, GRAVITY_GAIN } from '../core/config.js';
 import { DEFAULT_COURSE } from '../world/course.js';
 import { emit } from './particles.js';
 import { jumpStep } from './jump.js';
-import { railCheck, grindStep, railIndex, newSegment } from './grind.js';
+import { railCheck, grindStep, railIndex } from './grind.js';
 import { pushEvent } from './state.js';
 import { brakeStrength, brakeYaw, skidKept } from './brake.js';
 import { steerOf, followEdge, edgeCap, yawRate, followYaw } from './edge.js';
@@ -28,11 +28,12 @@ const FLAT_SLOPE = 1e-9;     // m/m, flatter than this the rider has no downhill
 /**
  * One step of dt (s): step(state, input, world, dt) -> the step's SimEvents (core/contracts.js; the array is reused
  * every step, copy what you keep). state: {rider, session, spray, gradient (a {gx,gy} scratch object, also the fall
- * line's), where (a {s,d,tx,ty} scratch object), near (an array, scratch for the trees near the rider)}; input: the
+ * line's), where (a {s,d,tx,ty} scratch object), railSegment (a newSegment() scratch), near (an array, scratch for
+ * the trees near the rider); createSimState() makes all but near}; input: the
  * InputState; world: {terrain, trees ({near(x, y, out) -> count}, world/build.js), course (Course,
  * core/contracts.js)}. Everything is in world metres (east, north) and radians counter-clockwise from east
  * (docs/adr/0005-enu-frame.md). Mutates rider, input.jump (and jumpPressed), session and spray, nothing else. Without a
- * course, where or near (direct unit calls), DEFAULT_COURSE and new scratch objects are used.
+ * course, where, railSegment or near (direct unit calls), DEFAULT_COURSE and new scratch objects are used.
  */
 export function step(state, input, world, dt) {
  const rider = state.rider;
@@ -76,7 +77,6 @@ function ride(state, input, world, dt, course, where) {
  rider.x += rider.vx * dt;
  rider.y += rider.vy * dt;
  jumpStep(rider, input, session, state.spray, dt, course, where, world.terrain, state.gradient);
- if (!state.railSegment) state.railSegment = newSegment(); // scratch for railCheck, made once
  const onRail = railCheck(rider, input, state.spray, course, world.terrain, dt, state.railSegment);
  if (onRail === 'grind') {
   const grind = rider.grind;

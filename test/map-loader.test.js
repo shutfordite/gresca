@@ -9,7 +9,7 @@ import { TILE_BYTES, TILE_M, DEFAULT_MAX_TILES } from '../src/world/corridor-lay
 import { TREE_CLEAR_M } from '../src/world/map-trees.js';
 import { selectParts, runCourse } from '../src/world/map-file/course-run.js';
 import { checkCourse } from '../src/core/contracts.js';
-import { createRider, createSession } from '../src/sim/state.js';
+import { createRider, createSession, createSimState } from '../src/sim/state.js';
 import { createInput } from '../src/input/input.js';
 import { step } from '../src/sim/step.js';
 import { SIM_DT } from '../src/core/config.js';
@@ -321,8 +321,8 @@ describe('riding it', () => {
   const rider = createRider();
   const session = createSession();
   const input = createInput();
-  const state = { rider, session, spray: createSpray({ seed: 1, state: 1 }), gradient: { gx: 0, gy: 0 },
-   where: { s: 0, d: 0, tx: 0, ty: 1 }, near: new Array(world.trees.maxNear).fill(null) };
+  const state = { ...createSimState(rider, session, createSpray({ seed: 1, state: 1 })),
+   near: new Array(world.trees.maxNear).fill(null) };
   const c = world.course;
   c.point(c.startS, 0, rider);
   const start = c.project(rider.x, rider.y, {});

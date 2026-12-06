@@ -13,7 +13,7 @@ import { RIGS, SIM_DT } from '../src/core/config.js';
 import { KICK, RAILS, cx, bump, DEFAULT_COURSE } from '../src/world/course.js';
 import { NO_TREES } from '../src/world/build.js';
 import { Terrain } from '../src/world/terrain.js';
-import { createRider, createSession } from '../src/sim/state.js';
+import { createRider, createSession, createSimState } from '../src/sim/state.js';
 import { createSpray, emit, sprayCount, sprayCopies, stepParticles } from '../src/sim/particles.js';
 import { jumpStep } from '../src/sim/jump.js';
 import { railCheck } from '../src/sim/grind.js';
@@ -36,7 +36,7 @@ function simOn(terrain, x, y) {
  const rider = createRider();
  Object.assign(rider, { x, y, heading: Math.PI / 2 });
  const session = createSession();
- return { state: { rider, session, spray: spray(), gradient: { gx: 0, gy: 0 } }, input: createInput(),
+ return { state: createSimState(rider, session, spray()), input: createInput(),
   world: { terrain, trees: NO_TREES }, bus: createEventBus(), inputLog: createInputLog(), rider, session };
 }
 const stepOn = (sim) => step(sim.state, sim.input, sim.world, SIM_DT);
@@ -111,6 +111,19 @@ describe('sim/ on plain objects', () => {
   assert.equal(along.grind && along.grind.r, r);
   assert.equal(along.z, r.h);
   assert.equal(across.grind, null);
+ });
+
+ it('createSimState makes the rail scratch with the state, and step() reuses it rather than making its own', () => {
+  const sim = simOn(plane(0.3), 32, 20);
+  const made = sim.state.railSegment;
+  assert.equal(typeof made.kappa, 'number', 'a segment scratch');
+  stepOn(sim);
+  stepOn(sim);
+  assert.equal(sim.state.railSegment, made, 'the same object through steps');
+  const bare = { ...simOn(plane(0.3), 32, 20).state };
+  delete bare.railSegment;
+  step(bare, createInput(), { terrain: plane(0.3), trees: NO_TREES }, SIM_DT);
+  assert.equal(bare.railSegment, undefined, 'step() adds nothing to the state');
  });
 
  it('step: gravity pulls down the fall line and braking slows the rider', () => {

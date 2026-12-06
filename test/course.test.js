@@ -11,7 +11,7 @@ import { FIN, bump, KICK, KBIG, RAILS, cx, createProceduralCourse, DEFAULT_COURS
 import { Terrain } from '../src/world/terrain.js';
 import { DEFAULT_FRAME } from '../src/world/map-frame.js';
 import { NO_TREES } from '../src/world/build.js';
-import { createRider, createSession } from '../src/sim/state.js';
+import { createRider, createSession, createSimState } from '../src/sim/state.js';
 import { step } from '../src/sim/step.js';
 import { createAnimInput, animInput } from '../src/sim/anim-input.js';
 import { createInput } from '../src/input/input.js';
@@ -29,8 +29,7 @@ function tilted(ux, uy, fall, n = 64) {
 function stepOn(terrain, heading) {
  const rider = createRider();
  Object.assign(rider, { x: 32, y: 32, heading });
- const state = { rider, session: createSession(), spray: createSpray({ seed: 1, state: 1 }),
-  gradient: { gx: 0, gy: 0 }, where: { s: 0, d: 0, tx: 0, ty: 1 } };
+ const state = createSimState(rider, createSession(), createSpray({ seed: 1, state: 1 }));
  const world = { terrain, trees: NO_TREES, course: createProceduralCourse(terrain) };
  step(state, createInput(), world, SIM_DT);
  return rider;

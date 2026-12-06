@@ -8,7 +8,7 @@ import { createRng } from '../src/core/rng.js';
 import { MAX_PARTICLES, SIM_DT } from '../src/core/config.js';
 import { Terrain } from '../src/world/terrain.js';
 import { NO_TREES } from '../src/world/build.js';
-import { createRider, createSession } from '../src/sim/state.js';
+import { createRider, createSession, createSimState } from '../src/sim/state.js';
 import { createInput } from '../src/input/input.js';
 import { step } from '../src/sim/step.js';
 import { createSpray, emit, sprayCount, sprayPool, stepSpray, clearSpray } from '../src/sim/particles.js';
@@ -27,7 +27,7 @@ function ride() {
  const session = createSession();
  session.phase = 'run';
  const spray = createSpray(createRng(1));
- const state = { rider, session, spray, gradient: { gx: 0, gy: 0 } };
+ const state = createSimState(rider, session, spray);
  return { rider, session, spray, state, world: { terrain, trees: NO_TREES }, input: createInput() };
 }
 
