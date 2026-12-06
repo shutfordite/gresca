@@ -21,9 +21,9 @@ buildWorld(world);
 const [a, b] = world.course.features.rails[0].world; // a round rail, rode on from a ramp
 const along = Math.atan2(b.y - a.y, b.x - a.x);      // rad, the rail's direction
 
-// A new game on the play mountain on `rig`, rides onto the rail with the board `across` rad off its line from `side` (+1 left,
-// -1 right), off the
-// other end, then turns `flip` flips (+ front) in the air if asked. Returns the popup text without its points.
+// A new game on the play mountain on `rig`: rides onto the rail with the board `across` rad off its line, from
+// `side` (+1 left, -1 right), off the other end, then turns `flip` flips (+ front) in the air if asked. Returns the
+// popup text without its points.
 async function grind({ rig = 'board', across = 0, side = 0, flip = 0 } = {}) {
  const g = await load({ map: 'play' });
  if (rig === 'ski') g.el('ps').fire('click');
