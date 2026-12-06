@@ -36,13 +36,6 @@ const UNSPECIFIED = Object.freeze({
  mapFinishDark: FINISH_RED,
  mapFinishPost: FINISH_RED,
  mapLabel: '#16202e',
- // piste edge poles on real maps (view/piste-poles.js): Europe's difficulty colours, orange on the right-hand ones
- pisteGreen: '#2e9e4f',
- pisteBlue: '#2f6fd6',
- pisteRed: '#d8333a',
- pisteBlack: '#1b1d22',
- pisteYellow: '#f2c230',
- pisteRightTop: SIGNAL_ORANGE,
 });
 
 // The colour map's snow tone (view/colour-map.js paintSnow until D2), not in the spec yet: RGB 0..255.
@@ -118,25 +111,68 @@ function sky(H, colour, entry) {
  });
 }
 
-function sprites(colour) {
+function sprites(colour, H) {
  return Object.freeze({
   tree: Object.freeze({ colour: colour('treeCrown'), rgb: Object.freeze(hexRgb(colour('treeCrown'))) }),
   flag: Object.freeze({ kicker: colour('kickerFlag'), bigKicker: colour('bigKickerFlag') }),
   pole: Object.freeze({ colour: colour('poleShaft') }),
-  pistePole: Object.freeze({
-   green: colour('pisteGreen'),
-   blue: colour('pisteBlue'),
-   red: colour('pisteRed'),
-   black: colour('pisteBlack'),
-   yellow: colour('pisteYellow'),
-   rightTop: colour('pisteRightTop'),
-  }),
+  pistePole: pistePoleColours(H, colour),
   rail: Object.freeze({ colour: colour('railBar') }),
   box: Object.freeze({ colour: colour('boxBar') }),
   kickerRamp: Object.freeze({
    pad: colour('kickerPad'), lip: colour('kickerLip'), bigLip: colour('bigKickerLip'),
   }),
   spray: Object.freeze({ rgb: Object.freeze(hexRgb(colour('sprayPuff'))), maxAlpha: SPRAY_MAX_ALPHA }),
+ });
+}
+
+// A real run's edge poles: the spec's park.pistePoles roles (v1.6), one colour per difficulty and the orange top.
+function pistePoleColours(H, colour) {
+ const roles = H.park.pistePoles.roles;
+ return Object.freeze(Object.fromEntries(Object.entries(roles).map(([key, role]) => [key, colour(role)])));
+}
+
+// The park look (v1.6 park): every colour resolved from its role, every size copied, frozen. The jump surfaces keep
+// their lit / mid / shade triples; the dye lines and rail parts keep their role and shade colours.
+function parkLook(H, colour) {
+ const P = H.park;
+ const triple = (s) => Object.freeze({ lit: colour(s.lit), mid: colour(s.mid), shade: colour(s.shade) });
+ const dye = (d) => Object.freeze({
+  colour: colour(d.role), shade: colour(d.shadeRole), halo: colour(d.haloRole), haloWidthM: d.haloWidthM,
+  widthByClassM: Object.freeze({ ...d.widthByClassM }),
+ });
+ const part = (o) => Object.freeze({ colour: colour(o.role), shade: colour(o.shadeRole) });
+ const T = P.rails.tube;
+ const bt = P.boxes;
+ return Object.freeze({
+  jumps: Object.freeze({
+   takeoff: triple(P.jumps.surfaces.takeoff),
+   table: triple(P.jumps.surfaces.table),
+   landing: triple(P.jumps.surfaces.landing),
+   sidewall: triple(P.jumps.surfaces.sidewall),
+  }),
+  dye: Object.freeze({ lip: dye(P.jumps.dyeLines.lip), knuckle: dye(P.jumps.dyeLines.knuckle) }),
+  rail: Object.freeze({
+   tube: Object.freeze({
+    ...part(T), highlight: colour(T.highlightRole), diameterM: Object.freeze({ ...T.diameterM }),
+    tape: Object.freeze({ colour: colour(T.gripTape.role), bandLengthM: T.gripTape.bandLengthM }),
+   }),
+   legs: Object.freeze({ ...part(P.rails.legs), everyM: P.rails.legs.everyM, diameterM: P.rails.legs.diameterM,
+    footPlateM: P.rails.legs.footPlateM }),
+   base: Object.freeze({ ...part(P.rails.base), widthM: P.rails.base.widthM, heightM: P.rails.base.heightM,
+    buriedM: P.rails.base.buriedM }),
+  }),
+  box: Object.freeze({
+   widthM: Object.freeze({ ...bt.widthM }),
+   top: Object.freeze({ colour: colour(bt.top.role), edge: colour(bt.top.edgeRole), thicknessM: bt.top.thicknessM,
+    edgeWidthM: bt.top.edgeWidthM }),
+   side: Object.freeze({ ...part(bt.sides), end: colour(bt.sides.endRole), insetM: bt.sides.insetM }),
+   legs: Object.freeze({ ...part(bt.legs), everyM: bt.legs.everyM, widthM: bt.legs.widthM }),
+   base: Object.freeze({ ...part(bt.base), widthM: bt.base.widthM, heightM: bt.base.heightM,
+    buriedM: bt.base.buriedM }),
+  }),
+  pistePole: Object.freeze({ heightM: P.pistePoles.heightM, topM: P.pistePoles.topM,
+   halfWidthM: P.pistePoles.halfWidthM }),
  });
 }
 
@@ -193,7 +229,8 @@ export function createHangaLook(spec, riderAnim, map) {
   map: Object.freeze({ id: entry.id, specId: entry.specId, sunFrom: entry.sunFrom }),
   sky: sky(spec, colour, entry),
   fog: Object.freeze({ rgb: Object.freeze(spec.terrain.fog.rgb.slice()), amount: spec.fogAmount }),
-  sprites: sprites(colour),
+  sprites: sprites(colour, spec),
+  park: parkLook(spec, colour),
   camera: camera(spec),
   ui: UI_TOKENS,
   rider: rider(spec, riderAnim || null, entry),
