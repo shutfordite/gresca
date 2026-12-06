@@ -1,6 +1,6 @@
 // @areas view
 // CV2: the camera frames the rider with the chosen mode (CAM_MODES), eases between modes and leaves mode A as it was.
-import { describe, it } from 'node:test';
+import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './harness.js';
 import { CAM_MODES } from '../src/core/config.js';
@@ -9,8 +9,9 @@ const DT = 1 / 60; // s per frame
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
 
 // A rider at speed on the empty practice stretch, the camera settled for a second (60 frames), in the mode (id).
-async function ridden(id, opts = {}) {
- const h = await load(opts);
+// Pass a game (h) to ride it on into the mode, not boot another: the mode eases in 0.4 s, so 60 frames settle it.
+async function ridden(id, opts = {}, h = null) {
+ h = h || await load(opts);
  if (id) h.game.setCameraMode(id);
  h.place({ s: 500, vx: 0, vy: 8 });
  h.sim(1);
@@ -40,9 +41,12 @@ describe('mode A is the camera as it was', () => {
 });
 
 describe('the camera follows the mode', () => {
+ let shared; // one game ridden across the modes by the three per-mode checks (a game per mode cost seconds)
+ before(async () => { shared = await load(); });
+
  for (const mode of CAM_MODES) {
   it(`settles on mode ${mode.id}: back, field of view, focal length, horizon, rise`, async () => {
-   const h = await ridden(mode.id);
+   const h = await ridden(mode.id, {}, shared);
    const c = h.state().camera;
    const r = h.state();
    const renderH = c.renderH;
@@ -100,7 +104,7 @@ describe('the camera follows the mode', () => {
 
  it('keeps looking back working in every mode: the view turns round and comes home', async () => {
   for (const mode of CAM_MODES) {
-   const h = await ridden(mode.id);
+   const h = await ridden(mode.id, {}, shared);
    const home = h.state().camera.heading;
    h.input({ lookBack: 1 });
    h.frames(200, DT);
@@ -114,7 +118,7 @@ describe('the camera follows the mode', () => {
 
  it('keeps slope follow working in every mode: the view tilts more on a steeper slope', async () => {
   for (const mode of CAM_MODES) {
-   const h = await ridden(mode.id);
+   const h = await ridden(mode.id, {}, shared);
    const t = (s) => h.debug.cameraTilt(s, mode.height, 0);
    assert.ok(t(0.3) > t(0.1), mode.id);
    assert.ok(Math.abs(t(0) - 0) < 1e-12, mode.id + ' level ground does not tilt');

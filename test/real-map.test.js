@@ -95,8 +95,10 @@ test('El Tarter loads into the game, shows its credits, and the autopilot rides 
  assert.equal(s.crashes, 0);
 });
 
-// Over 1 s: two game boots on the shared El Tarter world (the only way to see the sun a booted game picked).
-test('El Tarter rides under the spec\'s sun (110), an unlisted map under its course file\'s sun', async () => {
+// Over 1 s: a game boot on the shared El Tarter world (the only way to see the sun a booted game picked). The Look's
+// choice for an unlisted map (course file's sun, sunFrom 'course') is test/look-contract.test.js, 'a map the spec does
+// not list uses the course file's sun': it asserts [76, 16, 'course'], the same values lookSun and lookMap report.
+test('El Tarter rides under the spec\'s sun (110) and the sky turns it with the map', async () => {
  const spec = createRequire(import.meta.url)('../art/gresca-hanga-spec.js').maps['el-tarter'];
  const tarter = await load({ world: WORLD });
  assert.deepEqual(tarter.debug.lookSun(), { azimuthDeg: 110, elevationDeg: spec.sun.elevationDeg });
@@ -104,7 +106,4 @@ test('El Tarter rides under the spec\'s sun (110), an unlisted map under its cou
  assert.equal(tarter.debug.mapId, 'el-tarter');
  const turned = 110 - WORLD.frame.rotation * 180 / Math.PI;
  assert.equal(tarter.debug.sunAzimuthDeg(), turned, 'the sky turns it with the map');
- const unlisted = await load({ world: { ...WORLD, id: 'not-in-the-spec' } });
- assert.deepEqual(unlisted.debug.lookSun(), { ...WORLD.sky.sun }, 'the baked sun: 76');
- assert.equal(unlisted.debug.lookMap().sunFrom, 'course');
 });
