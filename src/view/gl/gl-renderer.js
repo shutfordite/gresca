@@ -234,10 +234,10 @@ export function createGlTerrain(THREE, gl, canvas, view, scene) {
    levelOrigin(level, at.u, at.v, origin);
    levels[level].uniforms.uOrigin.value.set(origin.u, origin.v);
   }
-  const sun = sunDisc(sc.look.sky, sc.camera, v.W, v.Hh, sc.frame, v.sun);
+  const disc = sunDisc(sc.look.sky, sc.camera, v.W, v.Hh, sc.frame, v.sun);
   sky.uniforms.uRows.value.set(Math.max(1, p.rowC), p.Hh);
-  sky.uniforms.uSun.value.set(sun.X, sun.Y, sun.r, sun.on ? 1 : 0);
-  // the rider's shadow: read-only on the drawn pose (view.drawn: x, y m, z m above the ground)
+  sky.uniforms.uSun.value.set(disc.X, disc.Y, disc.r, disc.on ? 1 : 0);
+  // the rider's shadow: read-only on the drawn pose (view.drawn: x, y m, z m above the ground); the sun on the grid
   v.mapFrame.toGrid(v.drawn.x, v.drawn.y, ground);
   riderShadow(v.drawn.z, sun, rs);
   shared.uRiderShadow.value.set(ground.u + rs.du, ground.v + rs.dv, rs.strength, rs.soft);
