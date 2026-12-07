@@ -93,7 +93,8 @@ function resolveFeature(at, course, terrain, out) {
  const list = isRail ? course.features.rails : course.features.jumps;
  const feature = list[at.feature];
  if (!feature) {
-  throw new Error('Gresca.scene: no park ' + (isRail ? 'rail ' : 'jump ') + at.feature + ' (the play mountain has one)');
+  const kind = isRail ? 'rail ' : 'jump ';
+  throw new Error('Gresca.scene: no park ' + kind + at.feature + ' (the play mountain has one)');
  }
  if (isRail) return alongRail(feature.world, at.t, terrain, out);
  const start = feature.world[0];
