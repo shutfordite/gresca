@@ -7,10 +7,13 @@ import { RAY_FAR } from '../../core/config.js';
 import { hexRgb } from '../look/look.js';
 import { sunAzimuthDeg } from '../sky.js';
 import { PROJECT_GLSL } from './gl-projection.js';
+import { TILE_GLSL, ACROSS_GLSL } from './tile-textures.js';
 
 export const FOG_LUT_SIZE = 64;       // samples of the Look's fog curve from 0 to RAY_FAR (linear in between)
 const DEFAULT_SUN_ELEVATION_DEG = 20; // deg, for a Look without sky.sun.elevationDeg (optional field)
 const DEG = Math.PI / 180;
+const RELIEF_RADIUS_M = 6;       // m, the relief: the mean height this far around against the height (was a 6 m blur)
+const RELIEF_LAST_SPACING_M = 4; // m, levels coarser than this have no relief (it is finer than their vertices)
 
 /** GLSL: uFar, uFogLut and fogAmount(d), the Look's fog (0..1) at d m from the camera. Shared with the track ribbon. */
 export const FOG_GLSL = `
@@ -73,37 +76,53 @@ const float FEATURE_FROM = 0.2;     // feature weight where painted features sta
 const float FEATURE_TO = 0.55;      // and where they are solid: a crisp edge between 1 m texels
 `;
 
-/** The vertex shader: a clipmap level's vertex on the map's grid, its height from the height texture, projected. */
+/**
+ * The vertex shader: a clipmap level's vertex on the map's grid, its height from its level's height ring
+ * (tile-textures.js), projected; its slope and relief from the neighbouring heights.
+ */
 export const SNOW_VERTEX = `
 precision highp float;
-precision highp sampler2D;
+precision highp int;
 in vec3 position;          // i, j (vertex of the level), morph (terrain-mesh.js MORPH)
-uniform sampler2D uHeight; // m, R32F, one texel per grid metre (read exactly, no filtering)
-uniform vec2 uMapSize;     // texels
 uniform vec2 uOrigin;      // m, grid u, v of the level's vertex (0, 0)
 uniform float uSpacing;    // m between the level's vertices
-uniform vec2 uCamGrid;     // m, the camera on the grid
+uniform int uLevel;        // the clipmap level, which is also its height ring's level
 uniform vec2 uGridU;       // world unit vector of grid +u
 uniform vec2 uGridV;       // world unit vector of grid +v
 ${PROJECT_GLSL}
+${TILE_GLSL}
+const float RELIEF_RADIUS_M = ${RELIEF_RADIUS_M.toFixed(1)}; // m, the relief: height against the mean this far round
+const float RELIEF_LAST_SPACING_M = ${RELIEF_LAST_SPACING_M.toFixed(1)}; // m, coarser levels have no relief
 out vec2 vGrid;            // m on the grid
 out float vDist;           // m, horizontal distance from the camera
 out vec3 vToCam;           // m, grid u, v and up, from the surface to the camera
+out vec2 vSlope;           // dh/du, dh/dv (m/m), central differences at the level's spacing
+out float vRelief;         // m, the mean height around minus the height: + in a hollow, - on a ridge
 float heightAt(vec2 uv) {
- ivec2 p = clamp(ivec2(floor(uv + 0.5)), ivec2(0), ivec2(uMapSize) - 1);
- return texelFetch(uHeight, p, 0).r;
+ return tileHeight(uv, uLevel);
+}
+float reliefAt(vec2 uv, float h) {
+ if (uSpacing > RELIEF_LAST_SPACING_M) return 0.0;
+ float r = max(1.0, floor(RELIEF_RADIUS_M / uSpacing + 0.5)) * uSpacing;
+ float around = heightAt(uv + vec2(r, 0.0)) + heightAt(uv - vec2(r, 0.0)) + heightAt(uv + vec2(0.0, r))
+  + heightAt(uv - vec2(0.0, r)); // a cross, as the CPU colour map's relief (four fetches a vertex)
+ return around / 4.0 - h;
 }
 void main() {
  vec2 uv = uOrigin + position.xy * uSpacing;
+ vec2 du = vec2(uSpacing, 0.0);
+ vec2 dv = vec2(0.0, uSpacing);
  float h;
- if (position.z == 1.0) h = 0.5 * (heightAt(uv - vec2(uSpacing, 0.0)) + heightAt(uv + vec2(uSpacing, 0.0)));
- else if (position.z == 2.0) h = 0.5 * (heightAt(uv - vec2(0.0, uSpacing)) + heightAt(uv + vec2(0.0, uSpacing)));
+ if (position.z == 1.0) h = 0.5 * (heightAt(uv - du) + heightAt(uv + du));
+ else if (position.z == 2.0) h = 0.5 * (heightAt(uv - dv) + heightAt(uv + dv));
  else h = heightAt(uv);
  vec2 d = uv - uCamGrid;
  gl_Position = projectToClip(d.x * uGridU + d.y * uGridV, h);
  vGrid = uv;
  vDist = length(d);
  vToCam = vec3(-d, uCam.z - h);
+ vSlope = vec2(heightAt(uv + du) - heightAt(uv - du), heightAt(uv + dv) - heightAt(uv - dv)) / (2.0 * uSpacing);
+ vRelief = reliefAt(uv, h);
 }
 `;
 
@@ -112,19 +131,18 @@ export const SNOW_FRAGMENT = `
 precision highp float;
 precision highp sampler2D;
 ${TUNE}
+precision highp int;
 in vec2 vGrid;
 in float vDist;
 in vec3 vToCam;
-uniform sampler2D uSlope;  // RG16F: dh/du, dh/dv (m/m)
-uniform sampler2D uAux;    // RGBA8: relief, groomed (terrain-bake.js bakeAux)
+in vec2 vSlope;
+in float vRelief;
+${TILE_GLSL}
+${ACROSS_GLSL}
+uniform int uLevel;        // the clipmap level, which is also its surface ring's level
 uniform sampler2D uPaint;  // RGBA8: the colour map as built (painted features) and the feature weight (bakePaint)
-uniform sampler2D uPiste;  // RG16F: the piste's across coordinate and the powder depth (m) every uPisteStep m
+uniform vec2 uPaintSize;   // texels of uPaint, one a grid metre (1 x 1 and empty on a real map: G5 paints features)
 uniform sampler2D uDetail; // RGBA8: ripple slope, grain, sparkle seed (detail-texture.js), tiling
-uniform vec2 uMapSize;     // texels
-uniform vec2 uPisteSize;   // samples
-uniform float uPisteStep;  // m between them
-uniform float uReliefPerByte; // m of relief per byte step
-uniform vec3 uSun;         // unit vector toward the sun: grid u, v, up
 uniform vec3 uShade;       // the Look's terrain tones (0..1): shade, lit, groomed shade, groomed lit, rock
 uniform vec3 uLit;
 uniform vec3 uGroomShade;
@@ -145,7 +163,7 @@ vec2 crispUv(vec2 grid) {
  vec2 base = floor(grid);
  vec2 width = max(fwidth(grid), vec2(1e-4));
  vec2 f = clamp((grid - base - 0.5) / width + 0.5, 0.0, 1.0);
- return (base + f + 0.5) / uMapSize;
+ return (base + f + 0.5) / uPaintSize;
 }
 
 float hash12(vec2 p) {
@@ -158,15 +176,14 @@ void main() {
  if (vGrid.x < 1.0 || vGrid.y < 1.0 || vGrid.x >= uMapSize.x - 2.0 || vGrid.y >= uMapSize.y - 2.0 || vDist > uFar) {
   discard;
  }
- vec2 tc = (vGrid + 0.5) / uMapSize;
- vec2 g = texture(uSlope, tc).rg;
- vec4 aux = texture(uAux, tc);
- float relief = (aux.r * 255.0 - 128.0) * uReliefPerByte;
- float groomed = aux.g;
+ vec2 g = vSlope;
+ vec4 surface = tileSurface(vGrid, uLevel);
+ float relief = vRelief;
+ float groomed = surface.r;
  float steep = length(g);
 
- vec2 pisteAt = texture(uPiste, (vGrid / uPisteStep + 0.5) / uPisteSize).rg;
- float depth = pisteAt.g;
+ float depth = surface.b * 255.0 * POWDER_M_PER_BYTE * (1.0 - groomed); // grooming packs the loose snow
+
  float deep = smoothstep(POWDER_DEEP_FROM, POWDER_DEEP_TO, depth);
  float light = smoothstep(POWDER_LIGHT_FROM, POWDER_LIGHT_TO, depth) * (1.0 - deep);
 
@@ -191,7 +208,7 @@ void main() {
  float riderSoft = max(uRiderShadow.w, 0.01);
  float riderEdge = smoothstep(1.0 - riderSoft, 1.0 + riderSoft, length(riderUv));
  float riderCover = (1.0 - riderEdge) * uRiderShadow.z;
- float sunVisible = aux.a * (1.0 - riderCover);
+ float sunVisible = tileSun(vGrid, uLevel) * surface.g * (1.0 - riderCover); // ridges, trees, the rider
  lit *= sunVisible;
 
  vec3 shade = mix(uShade, uGroomShade, groomed);
@@ -204,7 +221,7 @@ void main() {
  c = mix(c, tinted, deep * POWDER_COLD * (1.0 - lit)); // deep snow's shade is colder
  c *= 1.0 + ridge * RIDGE_LIFT + (crust.b - 0.5) * 2.0 * GRAIN * near * buried + deep * POWDER_LIFT * lit;
 
- float across = pisteAt.r;
+ float across = uLevel == 0 ? tileAcross(vGrid) : 0.0; // the ribs fade out within level 0
  float wobble = (crust.g - 0.5) * 2.0 * CORDUROY_WOBBLE_RAD;
  float phase = across * 6.2831853 / CORDUROY_PERIOD_M;
  float resolved = 1.0 - smoothstep(0.25, 0.7, fwidth(phase) / 6.2831853); // fades stripes thinner than a pixel

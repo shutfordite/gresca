@@ -12,7 +12,7 @@ export function contextLost(state) {
  state.losses++;
 }
 
-/** The context came back (three.js has rebuilt its GL state from the textures' CPU copies). Mutates state. */
+/** The context came back (three.js has rebuilt its GL state; the rings re-bake). Mutates state. */
 export function contextRestored(state) {
  state.lost = false;
  state.restores++;
@@ -61,11 +61,15 @@ export function watchContext(canvas, state, onChange) {
 /**
  * Makes the frame drawer that survives a lost context: draws with drawGl, or with drawCpu while canvas's context is
  * lost, and keeps view.renderer (what Gresca.debug.renderer() says) true. bytes: terrainTextureBytes(). The drawers
- * are (view, scene, dt) -> nothing.
+ * are (view, scene, dt) -> nothing. onRestore (optional, () -> nothing): called when the context comes back, after
+ * three.js has rebuilt its state (the rings, which keep no CPU copy, are baked again from the terrain).
  */
-export function guardContext(canvas, view, bytes, drawGl, drawCpu) {
+export function guardContext(canvas, view, bytes, drawGl, drawCpu, onRestore = null) {
  const state = createContextState();
- const report = () => { view.renderer = contextReport(state, bytes); };
+ const report = () => {
+  view.renderer = contextReport(state, bytes);
+  if (!state.lost && state.restores > 0 && onRestore !== null) onRestore();
+ };
  watchContext(canvas, state, report);
  report();
  return createContextDrawer(state, drawGl, drawCpu);

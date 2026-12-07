@@ -66,6 +66,7 @@ export function createView(doc, look) {
   col: null,
   col0: null,
   colSnow: null, // with the GPU terrain: the colour map's plain snow, before the features (colour-map.js)
+  colourMapLater: null, // a real map's colour map not built in GPU mode: what ensureColourMap() builds it from
   lo,
   lx: lo.getContext('2d'),
   occ: new Int16Array(MAX_RENDER_COLUMNS * RAY_SAMPLES),
@@ -102,6 +103,7 @@ export function createView(doc, look) {
   trail: createTrail(), // the equipment's track (track-trail.js), drawn as a ribbon by the GPU terrain
   parkGpu: null, // the GPU park's counts (gl/gl-renderer.js), null with the CPU raycaster
   treeGpu: null, // the GPU trees' counts this frame (gl/gl-renderer.js), null with the CPU raycaster
+  ringGpu: null, // the GPU terrain's tiles baked so far {now, spread} (gl/tile-rings.js), null with the CPU
   renderer: { name: 'cpu', fallback: null }, // which terrain renderer draws, and why the GPU one did not (renderer.js)
   timer: null,
  };

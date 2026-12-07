@@ -8,8 +8,7 @@ import { load } from './harness.js';
 import { FOV, RAY_FAR } from '../src/core/config.js';
 import { createProjection, setProjection, projectGl } from '../src/view/gl/gl-projection.js';
 import { CLIPMAP, MORPH, levelGrid, levelOrigin, levelSpacing, inHole } from '../src/view/gl/terrain-mesh.js';
-import { bakeHeights, bakeSlopes, bakeRelief, bakeAux, bakePaint, trackRows, halfArray, featureWeight,
- reliefByte } from '../src/view/gl/terrain-bake.js';
+import { bakePaint, halfArray, featureWeight } from '../src/view/gl/terrain-bake.js';
 import { makeDetailTexture, DETAIL_SIZE } from '../src/view/gl/detail-texture.js';
 import { snowLook, sunOnGrid, FOG_LUT_SIZE } from '../src/view/gl/snow-material.js';
 import { skyLook } from '../src/view/gl/sky-material.js';
@@ -121,41 +120,11 @@ describe('GL terrain mesh (clipmap)', () => {
 });
 
 describe('GL terrain baking', () => {
- // a 40 × 30 m grid, a tilted plane with a 1 m deep pit at (20, 15), placed turned 37 degrees
- const nx = 40;
- const ny = 30;
- const frame = createMapFrame({ originX: 100, originY: 50, rotation: 37 * Math.PI / 180 });
- const data = new Float32Array(nx * ny);
- for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = 0.3 * i - 0.2 * j;
- data[15 * nx + 20] -= 1;
- const terrain = Terrain.create({ base: Terrain.grid(data, nx, ny, 1, frame), groomed: () => 0.5 });
-
- it('bakes the terrain\'s own height at every grid point, through the map frame', () => {
-  const h = bakeHeights(terrain, frame, nx, ny);
-  for (let k = 0; k < h.length; k++) assert.ok(Math.abs(h[k] - data[k]) < 1e-4, 'texel ' + k);
- });
-
- it('bakes slopes on the grid and relief that is + in a hollow', () => {
-  const s = bakeSlopes(data, nx, ny);
-  const k = 5 * nx + 5;
-  assert.ok(Math.abs(s[k * 2] - 0.3) < 1e-6 && Math.abs(s[k * 2 + 1] + 0.2) < 1e-6);
-  const r = bakeRelief(data, nx, ny);
-  assert.ok(r[15 * nx + 20] > 0.9);
-  assert.ok(Math.abs(r[15 * nx + 8]) < 0.01); // a plane has no relief (away from the pit and the edges)
-  assert.equal(reliefByte(0), 128);
-  assert.ok(reliefByte(1) > reliefByte(0) && reliefByte(-5) === 0 && reliefByte(5) === 255);
- });
-
- it('bakes groomed, ski tracks and painted features into bytes', () => {
-  const aux = bakeAux(new Float32Array(nx * ny), terrain, frame, nx, ny);
-  assert.equal(aux[1], 128); // groomed 0.5
-  assert.equal(aux[2], 255); // no track
+ // heights, slopes, relief, groomed and the shadows come from the rings now: test/gl-tiles.test.js
+ it('bakes painted features into bytes, leaving the colour map as it is', () => {
+  const nx = 40;
+  const ny = 30;
   const col0 = new Uint8ClampedArray(nx * ny * 4).fill(200);
-  const col = col0.slice();
-  col[(3 * nx + 4) * 4] = 160; // a track darkened texel (4, 3) to 0.8
-  trackRows(aux, col, col0, nx, 3, 3);
-  assert.equal(aux[(3 * nx + 4) * 4 + 2], 204);
-  assert.equal(aux[(3 * nx + 5) * 4 + 2], 255);
   const snow = col0.slice();
   snow[0] = 199;
   snow[4] = 120;
@@ -169,6 +138,9 @@ describe('GL terrain baking', () => {
  it('converts to half floats exactly where they can', () => {
   const h = halfArray([0, 1, -2, 0.5, 65504, 1e9, 1e-9, 0.333251953125]);
   assert.deepEqual(Array.from(h), [0, 0x3c00, 0xc000, 0x3800, 0x7bff, 0x7c00, 0, 0x3555]);
+  const kept = new Uint16Array(2);
+  assert.equal(halfArray([1, -2], kept), kept, 'into a kept array (the rings\' across coordinate)');
+  assert.deepEqual(Array.from(kept), [0x3c00, 0xc000]);
  });
 
  it('makes a tiling detail texture, the same every time', () => {

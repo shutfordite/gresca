@@ -95,6 +95,24 @@ test('El Tarter loads into the game, shows its credits, and the autopilot rides 
  assert.equal(s.crashes, 0);
 });
 
+// G7b: the GPU terrain draws the whole mountain from the terrain, so a real map asked to draw on the GPU paints no
+// colour map; the CPU raycaster (here the fallback: Node has no WebGL) paints it the first time it draws. About 1 s:
+// two boots on the shared world and the 1000 x 2450 m window painted once (what is under test).
+test('El Tarter on the GPU paints no colour map; the CPU fallback paints it when it first draws', async () => {
+ const warnings = [];
+ const g = await load({ world: WORLD, renderer: 'gl', warn: (m) => warnings.push(m) });
+ assert.equal(g.debug.renderer().name, 'cpu');
+ assert.equal(warnings.length, 1, 'the GPU could not start');
+ assert.equal(g.debug.hasColourMap(), false, 'not at boot');
+ assert.equal(g.debug.ringsGpu(), null);
+ g.start();
+ g.frames(1);
+ assert.equal(g.debug.hasColourMap(), true, 'painted for the CPU\'s first frame');
+ assert.ok(g.debug.polesDrawn() > 4, 'and it draws the run');
+ const cpu = await load({ world: WORLD });
+ assert.equal(cpu.debug.hasColourMap(), true, 'with ?renderer=cpu it is painted at boot, as before');
+});
+
 // Over 1 s: two game boots on the shared El Tarter world (the only way to see the sun a booted game picked).
 test('El Tarter rides under the spec\'s sun (110), an unlisted map under its course file\'s sun', async () => {
  const spec = createRequire(import.meta.url)('../art/gresca-hanga-spec.js').maps['el-tarter'];
