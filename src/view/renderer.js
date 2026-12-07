@@ -3,6 +3,7 @@ import { draw, drawSprites } from './draw.js';
 import { GL_STAGE } from './view-state.js';
 import { createGlTerrain } from './gl/gl-renderer.js';
 import { guardContext } from './gl/context-loss.js';
+import { ensureColourMap } from './colour-map.js';
 
 // The GL canvas's context: no alpha (the 2D canvas over it carries the sprites), no MSAA (2x device pixels instead),
 // a stencil (the ski track darkens each pixel once).
@@ -30,19 +31,27 @@ function drawWithGl(gpu, view, scene, dt) {
  drawSprites(view, scene, dt, true);
 }
 
+// The CPU raycaster, building the colour map first if the GPU terrain left it for later (a real map, ADR 0015).
+function drawCpu(view, scene, dt) {
+ ensureColourMap(view);
+ draw(view, scene, dt);
+}
+
 /**
  * The frame drawer, (view, scene, dt) -> nothing, for opts.want ('gl' or anything else: the CPU raycaster). opts:
  * {want, THREE (the three.js module or null), document, screen (the screen canvas), warn (message) -> nothing}. A GPU
  * terrain that cannot start (no three.js, no WebGL2, too small a GPU) warns and falls back to the CPU. Records which
  * one in view.renderer {name: 'cpu' | 'gl', fallback: null or why; with the GPU also lost, losses, restores, gpuBytes,
  * cpuBytes (gl/context-loss.js)}. A lost WebGL context draws the terrain with the CPU raycaster until it is
- * restored. Call after the world and colour map are built.
+ * restored (on a real map its colour map is built then, once), and the restored context re-bakes the rings. Call
+ * after buildColourMap().
  */
 export function chooseRenderer(opts, view, scene) {
  view.renderer = { name: 'cpu', fallback: null };
  view.treeGpu = null;
  view.parkGpu = null;
- if (opts.want !== 'gl') return draw;
+ view.ringGpu = null;
+ if (opts.want !== 'gl') return drawCpu;
  try {
   if (!opts.THREE) throw new Error('three.js did not load');
   const canvas = opts.document.createElement('canvas');
@@ -54,12 +63,14 @@ export function chooseRenderer(opts, view, scene) {
   placeUnder(canvas, opts.screen);
   view.treeGpu = gpu.trees;
   view.parkGpu = gpu.park;
-  return guardContext(canvas, view, gpu.bytes, (v, s, dt) => drawWithGl(gpu, v, s, dt), draw);
+  view.ringGpu = gpu.rings;
+  return guardContext(canvas, view, gpu.bytes, (v, s, dt) => drawWithGl(gpu, v, s, dt), drawCpu, gpu.restore);
  } catch (e) {
   view.renderer = { name: 'cpu', fallback: e.message };
   view.treeGpu = null;
   view.parkGpu = null;
+  view.ringGpu = null;
   opts.warn('Gresca: the GPU terrain could not start (' + e.message + '); drawing on the CPU');
-  return draw;
+  return drawCpu;
  }
 }

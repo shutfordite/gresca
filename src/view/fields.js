@@ -85,6 +85,9 @@ export function viewDebug(g) {
   fogAt: (z) => fogAt(look.fog, z),
   heightFast: (px, py) => world.terrain.heightFast(px, py), // m, the raycaster's fast terrain height (bilinear)
   renderPixels: () => view.lx.getImageData(0, 0, view.lo.width, view.lo.height).data, // RGBA of the last terrain render
+  // true once the CPU colour map is painted (a real map on the GPU leaves it until the CPU raycaster draws, G7b)
+  hasColourMap: () => view.col !== null,
+  ringsGpu: () => (view.ringGpu ? { ...view.ringGpu } : null), // the GPU rings' tiles baked {now, spread}, or null
   colourAt: (px, py) => colourOf(view.col, px, py),      // live colour map (with tracks)
   baseColourAt: (px, py) => colourOf(view.col0, px, py), // as built
   fillColourMap: (v) => { view.col.fill(v); }, // until the next start()

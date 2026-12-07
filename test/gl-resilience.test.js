@@ -31,7 +31,7 @@ describe('lost WebGL context', () => {
 
  it('reports the renderer, the bytes and why the CPU draws', () => {
   const state = createContextState();
-  const bytes = terrainTextureBytes(100, 100);
+  const bytes = terrainTextureBytes(256, 1, 1);
   assert.deepEqual(contextReport(state, bytes),
    { name: 'gl', fallback: null, lost: false, losses: 0, restores: 0, ...bytes });
   contextLost(state);
@@ -59,7 +59,7 @@ describe('lost WebGL context', () => {
   const canvas = new EventTarget();
   const view = { renderer: null };
   const calls = [];
-  const bytes = terrainTextureBytes(100, 100);
+  const bytes = terrainTextureBytes(256, 1, 1);
   const draw = guardContext(canvas, view, bytes, () => calls.push('gl'), () => calls.push('cpu'));
   assert.deepEqual(view.renderer, contextReport(createContextState(), bytes));
   draw(view, null, 0);
@@ -77,32 +77,55 @@ describe('lost WebGL context', () => {
  });
 });
 
+describe('a restored context re-bakes the rings', () => {
+ it('calls onRestore when the context comes back, not when it is lost or first guarded', () => {
+  const canvas = new EventTarget();
+  const view = { renderer: null };
+  let restores = 0;
+  guardContext(canvas, view, terrainTextureBytes(256, 1, 1), () => {}, () => {}, () => restores++);
+  assert.equal(restores, 0);
+  canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+  assert.equal(restores, 0);
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  assert.equal(restores, 1, 'the rings keep no CPU copy: they are baked again');
+ });
+});
+
 describe('GPU texture memory budget', () => {
- it('is in MiB and the procedural map\'s textures are under it', async () => {
+ it('is in MiB and the procedural map\'s textures are under it, its colour map now the most of them', async () => {
   assert.equal(GL_TEXTURE_BUDGET_BYTES, GL_TEXTURE_BUDGET_MB * MIB);
   const g = await load();
-  const nx = g.raw.world.bounds.width; // m, one texel per m
+  const nx = g.raw.world.bounds.width; // m, one paint texel per m
   const ny = g.raw.world.bounds.length;
   assert.ok(nx > 0 && ny > 0, 'the procedural map has a grid');
-  const bytes = terrainTextureBytes(nx, ny);
-  assert.ok(bytes.gpuBytes < GL_TEXTURE_BUDGET_BYTES, bytes.gpuBytes / MIB + ' MiB');
-  assert.ok(bytes.gpuBytes > 0.5 * GL_TEXTURE_BUDGET_BYTES, 'the budget is not slack by more than 2x');
-  assert.ok(bytes.cpuBytes < bytes.gpuBytes && bytes.cpuBytes > 0.9 * bytes.gpuBytes);
-  assert.equal(fitsTextureBudget(nx, ny), true);
+  const bytes = terrainTextureBytes(256, nx, ny);
+  assert.ok(bytes.gpuBytes < GL_TEXTURE_BUDGET_BYTES / 4, bytes.gpuBytes / MIB + ' MiB');
+  assert.ok(nx * ny * 4 > bytes.gpuBytes / 2, 'the paint texture (G5 removes it) is most of it');
+  assert.equal(fitsTextureBudget(bytes), true);
  });
 
- // H3: the piste texture is RG16F (the across coordinate and the powder depth), 4 B a sample (was R16F, 2 B)
- it('counts every texture from its format: 16 B a grid texel, 4 B a piste sample, the mipmapped detail', () => {
-  const grid = 1000 * 2450 * (4 + 4 + 4 + 4);
-  const piste = (250 + 1) * (613 + 1) * 4;
+ // G7b: the rings (ADR 0015) instead of 1 m textures over the whole grid
+ it('counts every texture from its format: five R32F height rings, four RGBA8 surface and R8 sun, one R16F', () => {
+  const rings = 256 * 256 * (5 * 4 + 4 * (4 + 1) + 2);
+  const paint = 1000 * 2450 * 4;
   const detail = Math.round(256 * 256 * 4 * 4 / 3);
-  assert.equal(terrainTextureBytes(1000, 2450).gpuBytes, grid + piste + detail);
+  assert.equal(terrainTextureBytes(256, 1000, 2450).gpuBytes, rings + paint + detail);
+  assert.equal(terrainTextureBytes(256, 1, 1, 5000).cpuBytes, 5000 + 4 + 256 * 256 * 4, 'no copies of the rings');
  });
 
- it('refuses an oversized grid: the check throws (the renderer then falls back to the CPU)', () => {
-  assert.equal(fitsTextureBudget(4000, 4000), false);
-  assert.throws(() => checkTextureBudget(4000, 4000), /over the 64 MiB budget/);
-  assert.deepEqual(checkTextureBudget(1000, 2450), terrainTextureBytes(1000, 2450));
+ it('keeps a real map under ADR 0015\'s budget: under 6 MiB on the GPU whatever its size', () => {
+  const bytes = terrainTextureBytes(256, 1, 1); // a real map paints no colour map on the GPU
+  const heights = 256 * 256 * 5 * 4;
+  assert.ok(heights <= 2 * MIB, 'heights ' + heights);
+  assert.ok(bytes.gpuBytes < 3 * MIB, 'textures ' + bytes.gpuBytes / MIB + ' MiB, trees and park get the rest');
+ });
+
+ it('refuses textures over the budget: the check throws (the renderer then falls back to the CPU)', () => {
+  const big = terrainTextureBytes(256, 4096, 4096);
+  assert.equal(fitsTextureBudget(big), false);
+  assert.throws(() => checkTextureBudget(big), /over the 64 MiB budget/);
+  const ok = terrainTextureBytes(256, 1000, 2450);
+  assert.deepEqual(checkTextureBudget(ok), ok);
  });
 });
 

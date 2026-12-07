@@ -1,6 +1,7 @@
-// The paint window of a real map (C4b): the rectangle, at 1 m per texel, that the colour map, the GPU terrain and the
-// minimap cover, placed along the course. A real map is far bigger than the procedural one (El Tarter is 7 × 7 km),
-// so until D2 the view draws the window around the run; outside it is the sky's horizon.
+// The paint window of a real map (C4b): the rectangle, at 1 m per texel, that the CPU raycaster's colour map and the
+// minimap cover, placed along the course. A real map is far bigger than the procedural one (El Tarter is 7 × 7 km):
+// the CPU fallback (ADR 0014) draws only this window; the GPU terrain draws the whole mountain (ADR 0015) and uses
+// only the window's frame (runWindow) for "down the map".
 import { createMapFrame } from '../world/map-frame.js';
 import { mapBounds } from '../world/terrain.js';
 import { GROOM_EDGE_M } from '../world/map-loader.js';
@@ -9,14 +10,13 @@ const SAMPLE_STEP_M = 10; // m of s between the course points that set the windo
 const GROOM_STEP_M = 0.4; // m along and across the piste between the groomed samples (under a texel, so no gaps)
 
 /**
- * The width × length m window (the colour map's size, 1 m per texel) over a loaded world ({terrain, course}):
- * frame (a MapFrame whose grid +v runs from the course's start towards its finish, centred on the run), bounds
- * (terrain.js mapBounds shape), heights (Float32Array, m, at each texel's centre), groomed (Uint8Array, 0..255), cx
- * (row -> the corduroy's reference column), fits (false when the run is longer or wider than the window: the rest is
- * cut off). Memory: 12.3 MB at 1000 × 2450, as the procedural map.
+ * Where the width × length m window over a loaded world's run ({course}) sits, without painting it: {frame (a MapFrame
+ * whose grid +v runs from the course's start towards its finish, centred on the run), bounds (terrain.js mapBounds
+ * shape), fits (false when the run is longer or wider than the window)}. Cheap: the GPU terrain draws the whole
+ * mountain, but "down the map", the start heading and the minimap still follow the run.
  */
-export function paintWindow(world, width, length) {
- const { terrain, course } = world;
+export function runWindow(world, width, length) {
+ const { course } = world;
  const p = { x: 0, y: 0 };
  course.point(course.startS, 0, p);
  const sx = p.x;
@@ -39,6 +39,20 @@ export function paintWindow(world, width, length) {
  }
  const corner = unplaced.toWorld((u0 + u1 - width) / 2, (v0 + v1 - length) / 2, { x: 0, y: 0 });
  const frame = createMapFrame({ originX: corner.x, originY: corner.y, rotation });
+ return { frame, bounds: mapBounds(frame, width, length), fits: u1 - u0 <= width && v1 - v0 <= length };
+}
+
+/**
+ * The width × length m window (the colour map's size, 1 m per texel) over a loaded world ({terrain, course}), for
+ * the CPU raycaster (a frozen fallback, ADR 0014; the GPU terrain never builds it):
+ * frame (a MapFrame whose grid +v runs from the course's start towards its finish, centred on the run), bounds
+ * (terrain.js mapBounds shape), heights (Float32Array, m, at each texel's centre), groomed (Uint8Array, 0..255), cx
+ * (row -> the corduroy's reference column), fits (false when the run is longer or wider than the window: the rest is
+ * cut off). Memory: 12.3 MB at 1000 × 2450, as the procedural map.
+ */
+export function paintWindow(world, width, length) {
+ const { terrain, course } = world;
+ const { frame, bounds, fits } = runWindow(world, width, length);
  const heights = new Float32Array(width * length);
  const groomed = new Uint8Array(width * length);
  const w = { x: 0, y: 0 };
@@ -54,8 +68,7 @@ export function paintWindow(world, width, length) {
  }
  paintGroomed(course, frame, width, length, groomed);
  return {
-  frame, bounds: mapBounds(frame, width, length), heights, groomed, cx: () => width / 2,
-  fits: u1 - u0 <= width && v1 - v0 <= length,
+  frame, bounds, heights, groomed, cx: () => width / 2, fits,
  };
 }
 

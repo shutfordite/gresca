@@ -195,7 +195,7 @@ describe('tree memory', () => {
  it('is small beside the terrain textures and counted in the same budget', () => {
   const trees = treeMeshBytes(15000);
   assert.ok(trees.gpuBytes < 1.5 * 1048576, 'GPU bytes ' + trees.gpuBytes);
-  const tex = terrainTextureBytes(1000, 2450);
+  const tex = terrainTextureBytes(256, 1000, 2450);
   const sum = addGpuBytes(tex, trees);
   assert.equal(sum.gpuBytes, tex.gpuBytes + trees.gpuBytes);
   assert.equal(sum.cpuBytes, tex.cpuBytes + trees.cpuBytes);

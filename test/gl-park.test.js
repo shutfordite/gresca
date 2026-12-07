@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { PARK, KICKER_FLAG_D, KICKER_RAMP_M, FEATURE_KIND, FEATURE_STRIDE, PARK_FAR_M, buildParkMesh, flagPlacements,
  cullPark, parkLook, parkMeshBytes, createParkMesh } from '../src/view/gl/park-mesh.js';
-import { SUN_VISIBILITY_GLSL, SUN_LIGHT_GLSL, sunVisibilityUv, sunVisibilityGrid }
+import { SUN_VISIBILITY_GLSL, SUN_LIGHT_GLSL, ringGridOf, sunVisibilityGrid }
  from '../src/view/gl/sun-visibility.js';
 import { addGpuBytes, terrainTextureBytes } from '../src/view/gl/gl-budget.js';
 import { createHangaLook } from '../src/view/look/hanga.js';
@@ -164,8 +164,8 @@ for (const [name, g] of Object.entries(maps)) {
   it('stays small: counted in the same budget as the textures', () => {
    const bytes = parkMeshBytes(mesh);
    assert.ok(bytes.gpuBytes < 2 * 1048576, 'GPU bytes ' + bytes.gpuBytes);
-   const sum = addGpuBytes(terrainTextureBytes(1000, 2450), bytes);
-   assert.equal(sum.gpuBytes, terrainTextureBytes(1000, 2450).gpuBytes + bytes.gpuBytes);
+   const sum = addGpuBytes(terrainTextureBytes(256, 1000, 2450), bytes);
+   assert.equal(sum.gpuBytes, terrainTextureBytes(256, 1000, 2450).gpuBytes + bytes.gpuBytes);
   });
 
   it('is the same every time and uses no Math.random', () => {
@@ -285,34 +285,19 @@ describe('park mesh on the GPU', () => {
 });
 
 describe('sun visibility for GPU objects', () => {
- const nx = 64;
- const ny = 96;
  for (const rotation of [0, 37 * Math.PI / 180, 300 * Math.PI / 180]) {
   const frame = createMapFrame({ originX: 1234.5, originY: -678.25, rotation });
-  it('maps world xy to the aux texture\'s texel centres (map turned ' + rotation + ' rad)', () => {
-   const uv = { u: 0, v: 0 };
+  it('maps world xy to the rings\' grid, as the snow places its texels (map turned ' + rotation + ' rad)', () => {
+   const at = { u: 0, v: 0 };
    const world = { x: 0, y: 0 };
    const grid = { u: 0, v: 0 };
    for (const [gu, gv] of [[0.5, 0.5], [10.5, 20.5], [63.5, 95.5], [31.25, 47.75]]) {
     frame.toWorld(gu, gv, world);
-    sunVisibilityUv(frame, world.x, world.y, nx, ny, uv);
-    near(uv.u * nx, gu + 0.5, 1e-6, 'u');
-    near(uv.v * ny, gv + 0.5, 1e-6, 'v');
+    ringGridOf(frame, world.x, world.y, at);
+    near(at.u, gu, 1e-6, 'u');
+    near(at.v, gv, 1e-6, 'v');
     frame.toGrid(world.x, world.y, grid);
-    near(uv.u, (grid.u + 0.5) / nx, 1e-9, 'the snow\'s uv (vGrid + 0.5) / size');
-   }
-  });
-
-  it('reads the texel the baked visibility of that place is in (map turned ' + rotation + ' rad)', () => {
-   const vis = new Uint8Array(nx * ny);
-   for (let k = 0; k < vis.length; k++) vis[k] = (k * 7) % 251;
-   const uv = { u: 0, v: 0 };
-   const world = { x: 0, y: 0 };
-   for (const [i, j] of [[3, 4], [40, 70], [63, 95], [0, 0]]) {
-    frame.toWorld(i, j, world); // the snow samples (grid + 0.5) / size: grid i is texel i's centre
-    sunVisibilityUv(frame, world.x, world.y, nx, ny, uv);
-    const texel = Math.floor(uv.v * ny) * nx + Math.floor(uv.u * nx);
-    assert.equal(vis[texel], vis[j * nx + i], 'texel (' + i + ', ' + j + ')');
+    near(at.u, grid.u, 1e-9, 'the frame\'s own grid');
    }
   });
 
@@ -331,8 +316,8 @@ describe('sun visibility for GPU objects', () => {
 
  it('has one GLSL lookup, with the snow\'s uv and the light chunk', () => {
   assert.match(SUN_VISIBILITY_GLSL, /sunVisibilityAt\(vec2 world\)/);
-  assert.match(SUN_VISIBILITY_GLSL, /\(grid \+ 0\.5\) \/ uMapSize/);
-  assert.match(SUN_VISIBILITY_GLSL, /\)\.a;/);
+  assert.match(SUN_VISIBILITY_GLSL, /tileSurface\(grid, level\)\.g/, 'the trees\' shadows, as the snow');
+  assert.match(SUN_VISIBILITY_GLSL, /tileSun\(grid, level\) \* trees/, 'the ridges\' shadows, as the snow');
   assert.match(SUN_LIGHT_GLSL, /sunLit\(vec3 n, vec3 ambient, float visibility\)/);
  });
 });

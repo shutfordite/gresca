@@ -1,22 +1,25 @@
-// The baked sun visibility (sun-shadow.js, in the aux texture's alpha) as one lighting path for every GPU object: the
-// GLSL chunk the tree and park shaders include, and its pure JS mirror (world xy to the aux texture's uv) for tests.
+// The sun visibility on the ground as one lighting path for every GPU object: the GLSL chunk the tree and park
+// shaders include (the terrain's cast shadow from the sun ring times the trees' shadows in the surface ring, as the
+// snow reads them; tile-textures.js), and its pure JS mirror (world xy to the rings' grid) for tests.
+import { TILE_GLSL } from './tile-textures.js';
+import { SURFACE_LEVELS } from './tile-bake.js';
 
 /**
- * GLSL: sunVisibilityAt(world xy m) -> 0..1 (1 in full sun) from the aux texture's alpha, the same uv as the snow's
- * (grid + 0.5) / uMapSize. Uniforms: uAux, uMapSize (texels), uGridOrigin (world m of grid (0, 0)), uGridU and uGridV
- * (world unit vectors of grid +u, +v). Either stage can include it.
+ * GLSL: sunVisibilityAt(world xy m) -> 0..1 (1 in full sun) on the ground there: the same rings the snow reads, at the
+ * finest level that holds the point. Uniforms: TILE_GLSL's, uGridOrigin (world m of grid (0, 0)), uGridU and uGridV
+ * (world unit vectors of grid +u, +v). Either stage can include it (the snow's shaders do not: they have their own).
  */
 export const SUN_VISIBILITY_GLSL = `
-precision highp sampler2D;
-uniform sampler2D uAux;
-uniform vec2 uMapSize;
+${TILE_GLSL}
 uniform vec2 uGridOrigin;
 uniform vec2 uGridU;
 uniform vec2 uGridV;
 float sunVisibilityAt(vec2 world) {
  vec2 d = world - uGridOrigin;
  vec2 grid = vec2(dot(d, uGridU), dot(d, uGridV));
- return texture(uAux, (grid + 0.5) / uMapSize).a;
+ int level = tileLevel(grid);
+ float trees = level < ${SURFACE_LEVELS} ? tileSurface(grid, level).g : 1.0;
+ return tileSun(grid, level) * trees;
 }
 `;
 
@@ -35,14 +38,14 @@ vec3 sunLit(vec3 n, vec3 ambient, float visibility) {
 `;
 
 /**
- * The aux texture's uv (0..1, texel centres at (i + 0.5) / size) of world point (x, y) m on a map grid of nx × ny
- * texels, into out {u, v}: what sunVisibilityAt() computes. frame: the MapFrame. Allocates nothing.
+ * The rings' grid point (u, v m) of world point (x, y) m, into out {u, v}: where sunVisibilityAt() reads. frame: the
+ * map's MapFrame. Allocates nothing.
  */
-export function sunVisibilityUv(frame, x, y, nx, ny, out) {
+export function ringGridOf(frame, x, y, out) {
  const dx = x - frame.originX;
  const dy = y - frame.originY;
- out.u = ((dx * frame.ux + dy * frame.uy) + 0.5) / nx;
- out.v = ((dx * frame.vx + dy * frame.vy) + 0.5) / ny;
+ out.u = dx * frame.ux + dy * frame.uy;
+ out.v = dx * frame.vx + dy * frame.vy;
  return out;
 }
 
@@ -52,4 +55,24 @@ export function sunVisibilityUv(frame, x, y, nx, ny, out) {
  */
 export function sunVisibilityGrid(frame) {
  return { origin: [frame.originX, frame.originY], gridU: [frame.ux, frame.uy], gridV: [frame.vx, frame.vy] };
+}
+
+/**
+ * The uniforms SUN_VISIBILITY_GLSL reads, picked from the terrain's shared uniforms (gl-renderer.js): one object each,
+ * so the objects follow the snow's rings and camera.
+ */
+export function sunVisibilityUniforms(shared) {
+ return {
+  uTileH: shared.uTileH,
+  uTileS: shared.uTileS,
+  uCamGrid: shared.uCamGrid,
+  uMapSize: shared.uMapSize,
+  uTileSun: shared.uTileSun,
+  uTexelMax: shared.uTexelMax,
+  uRingSide: shared.uRingSide,
+  uSun: shared.uSun,
+  uGridOrigin: shared.uGridOrigin,
+  uGridU: shared.uGridU,
+  uGridV: shared.uGridV,
+ };
 }
