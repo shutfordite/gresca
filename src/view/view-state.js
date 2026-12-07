@@ -42,7 +42,7 @@ export const GL_STAGE = Object.freeze({
 /**
  * A new view: W, Hh (screen canvas px), cssW (its CSS width, px, read at resize so a frame never forces a layout), lo/lx (the low-res terrain render canvas and context), occ (per render
  * column and terrain sample, the screen row the terrain reached: hides trees behind ridges), map/mx (the W0 × H0
- * colour map canvas, one px per m of the map's grid) and col/col0 (its live RGBA, with ski tracks, and as built) and
+ * colour map canvas, one px per m of the map's grid; null until the CPU raycaster builds it) and col/col0 (its live RGBA, with ski tracks, and as built) and
  * mapFrame (where its texels sit in the world; all three set after the build),
  * fog (the Look's fog RGB), drawn (the rider pose last drawn: x, y m, z m above the ground, alpha), groundM (m, the
  * ground under it, from updateCamera()), the rider animation (anim, animPrev, riderList, riderYaw deg) and counts of
@@ -53,20 +53,17 @@ export const GL_STAGE = Object.freeze({
  * Look (view/look/look.js).
  */
 export function createView(doc, look) {
- const map = doc.createElement('canvas');
- map.width = W0;
- map.height = H0;
  const lo = doc.createElement('canvas');
  return {
   W: 0,
   Hh: 0,
   cssW: 0,
-  map,
-  mx: map.getContext('2d'),
+  doc, // the page's document, for the colour map's canvas when the CPU raycaster first needs it
+  map: null, // the W0 × H0 colour map canvas, made by buildColourMap (CPU only: the GPU terrain makes none)
+  mx: null,
   col: null,
   col0: null,
-  colSnow: null, // with the GPU terrain: the colour map's plain snow, before the features (colour-map.js)
-  colourMapLater: null, // a real map's colour map not built in GPU mode: what ensureColourMap() builds it from
+  colourMapLater: null, // the colour map not built in GPU mode: what ensureColourMap() builds it from
   lo,
   lx: lo.getContext('2d'),
   occ: new Int16Array(MAX_RENDER_COLUMNS * RAY_SAMPLES),
@@ -99,7 +96,6 @@ export function createView(doc, look) {
   treeStyles: new Map(), // fill style strings by r, g, b, so a tree's colour is not built again each frame
   projA: createProjection(), projB: createProjection(), projG: createProjection(), // scratch (sprites.js)
   sun: { X: 0, Y: 0, r: 0, on: false }, // scratch: the sun disc (sky.js)
-  trackRows: { v0: 0, v1: -1 }, // colour map rows (grid v) the ski tracks changed since the GPU terrain last read them
   trail: createTrail(), // the equipment's track (track-trail.js), drawn as a ribbon by the GPU terrain
   parkGpu: null, // the GPU park's counts (gl/gl-renderer.js), null with the CPU raycaster
   treeGpu: null, // the GPU trees' counts this frame (gl/gl-renderer.js), null with the CPU raycaster

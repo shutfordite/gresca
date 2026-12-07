@@ -1,8 +1,7 @@
 // The GL terrain's snow: its colours and sun from the Look (uniform values) and its shaders (GLSL ES 3.0).
 // Per pixel: the terrain's slope plus a tiling ripple and crust detail, sun from the spec's azimuth and elevation,
 // lavender shade and warm lit snow, bluer hollows, sparkle, corduroy on the groomed piste, rock where steep, light
-// powder (more glints) and deep powder (buried ripples, soft pillows, brighter, colder in shade), painted features from
-// the colour map, ski tracks and the Look's fog. Colours are only ever the Look's (ADR 0007).
+// powder (more glints) and deep powder (buried ripples, soft pillows, brighter, colder in shade) and the Look's fog. Colours are only ever the Look's (ADR 0007).
 import { RAY_FAR } from '../../core/config.js';
 import { hexRgb } from '../look/look.js';
 import { sunAzimuthDeg } from '../sky.js';
@@ -72,8 +71,6 @@ const float PILLOW_SLOPE = 0.3;       // m/m, the pillows' steepest slope
 const float POWDER_LIFT = 0.05;       // brightness added on fully deep powder (fresh, untouched)
 const float POWDER_COLD = 0.18;       // 0..1, how far deep powder in shade moves toward the Look's shadow colour
 const float FRESH_SPARKLE = 2.0;      // times as many glints on light powder
-const float FEATURE_FROM = 0.2;     // feature weight where painted features start to show
-const float FEATURE_TO = 0.55;      // and where they are solid: a crisp edge between 1 m texels
 `;
 
 /**
@@ -140,8 +137,6 @@ in float vRelief;
 ${TILE_GLSL}
 ${ACROSS_GLSL}
 uniform int uLevel;        // the clipmap level, which is also its surface ring's level
-uniform sampler2D uPaint;  // RGBA8: the colour map as built (painted features) and the feature weight (bakePaint)
-uniform vec2 uPaintSize;   // texels of uPaint, one a grid metre (1 x 1 and empty on a real map: G5 paints features)
 uniform sampler2D uDetail; // RGBA8: ripple slope, grain, sparkle seed (detail-texture.js), tiling
 uniform vec3 uShade;       // the Look's terrain tones (0..1): shade, lit, groomed shade, groomed lit, rock
 uniform vec3 uLit;
@@ -156,15 +151,6 @@ uniform vec4 uRiderShadow; // the rider's shadow: centre on the grid (m), streng
 uniform vec4 uRiderAxes;   // its long axis on the grid (unit u, v) and its radii along and across (m)
 ${FOG_GLSL}
 out vec4 outColour;
-
-// Texture coordinates for a crisp lookup of a 1 m texture: bilinear only within a pixel of each texel edge, so a
-// painted feature keeps a sharp edge however close it is, and far away (texels under a pixel) it is plain bilinear.
-vec2 crispUv(vec2 grid) {
- vec2 base = floor(grid);
- vec2 width = max(fwidth(grid), vec2(1e-4));
- vec2 f = clamp((grid - base - 0.5) / width + 0.5, 0.0, 1.0);
- return (base + f + 0.5) / uPaintSize;
-}
 
 float hash12(vec2 p) {
  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -243,9 +229,6 @@ void main() {
  glint *= 1.0 - smoothstep(SPARKLE_DOT_PX * 0.5, SPARKLE_DOT_PX * 0.5 + 1.0, length(offPx));
  float sparkle = glint * lit * lit * (1.0 - rock) * (1.0 - smoothstep(SPARKLE_NEAR_M, SPARKLE_FAR_M, vDist));
  c = mix(c, litC * 1.06, sparkle);
-
- vec4 paint = texture(uPaint, crispUv(vGrid));
- c = mix(c, paint.rgb * mix(0.82, 1.06, lit), smoothstep(FEATURE_FROM, FEATURE_TO, paint.a));
 
  c = mix(c, uFog, fogAmount(vDist));
  c += (hash12(gl_FragCoord.xy) - 0.5) / 255.0; // dither: no banding in the long gradients

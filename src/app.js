@@ -12,7 +12,7 @@ import { createInput } from './input/input.js';
 import { bindInput } from './input/bind-input.js';
 import { createView, resizeScreen } from './view/view-state.js';
 import { createHangaLook } from './view/look/hanga.js';
-import { buildColourMap } from './view/colour-map.js';
+import { buildColourMap, placeGpuMap } from './view/colour-map.js';
 import { pistePoles } from './view/piste-poles.js';
 import { createCamera, resetCamera, menuCamera } from './view/camera.js';
 import { updateCamera, draw } from './view/draw.js';
@@ -135,6 +135,7 @@ export function createGame(env) {
   frame: mapFrame,
   treeArr: world.treeArr,
   pistePoles: pistePoles(world.course, world.piste?.difficulty), // a real run's edge poles; none on procedural maps
+  layout: world.layout || null, // a procedural map's lift, village and finish (the GPU draws them); none on a real map
   spray, timestep, look, riderAnim: env.RiderAnim, camMode, powderPose: env.powderPose || 0,
  };
 
@@ -279,7 +280,8 @@ export function createGame(env) {
  // Builds the mountain, then shows the menu over the top of the run.
  function boot() {
   if (world.layout) buildWorld(world); // a loaded real map comes built (world/map-loader.js)
-  buildColourMap(view, world, ui.minimap, look, env.renderer === 'gl');
+  if (env.renderer === 'gl') placeGpuMap(view, world, ui.minimap, look); // no colour map: the CPU builds it if it draws
+  else buildColourMap(view, world, ui.minimap, look);
   ui.msgT.textContent = 'Preparing the 3D view...';
   env.setTimeout(bootView, BOOT_DELAY_MS); // let the page show it before the renderer's bakes block
  }

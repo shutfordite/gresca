@@ -12,11 +12,13 @@ import { KICKER_FLAG_D, RAMP_FLAG_BACK_M, KICKER_RAMP_M, RAIL_FLAG_D } from '../
 import { treeLook } from './tree-mesh.js';
 import { addJump, jumpLook } from './park-jump-mesh.js';
 import { addParkRail, railLook } from './park-rail-mesh.js';
+import { addLandmarks } from './landmark-mesh.js';
 import { newBuild, pushVertex, sub, cross, unit, addBeam, groundNormal, beginFeature, endFeature }
  from './mesh-build.js';
 
 // The sprites' flag and ramp placement, which the mesh keeps (tests read them from here).
 export { KICKER_FLAG_D, KICKER_RAMP_M };
+export { LANDMARK, landmarkLook, villageHouses } from './landmark-mesh.js';
 
 /** m along the view, features further than this are not drawn (the fog has taken them). */
 export const PARK_FAR_M = 300;
@@ -48,7 +50,7 @@ export const PARK = Object.freeze({
 });
 
 /** Kinds of feature in the table, as the number stored in it. */
-export const FEATURE_KIND = Object.freeze({ KICKER: 0, RAIL: 1, FLAG: 2, PISTE_POLE: 3, JUMP: 4 });
+export const FEATURE_KIND = Object.freeze({ KICKER: 0, RAIL: 1, FLAG: 2, PISTE_POLE: 3, JUMP: 4, LANDMARK: 5 });
 /** Numbers per feature in the table: x, y (m, world), radius (m), first index, index count, kind. */
 export const FEATURE_STRIDE = 6;
 
@@ -266,10 +268,11 @@ export function pistePoleLook(look) {
  * The park's mesh from the course: {positions, normals, colours (Float32Array, 3 per vertex; colours 0..1 RGB),
  * indices (Uint32Array, triangles), features (Float32Array, FEATURE_STRIDE each: x, y, radius, first index, index
  * count, kind), counts {kickers, rails, flags}, poles (count)}. Everything is in world m, on the terrain. look: the
- * Look; frame: the MapFrame; poles: the piste's edge poles (view/piste-poles.js; none on the procedural maps).
- * Allocates (boot only).
+ * Look; frame: the MapFrame; poles: the piste's edge poles (view/piste-poles.js; none on the procedural maps);
+ * layout: a procedural map's layout, whose lift, village and finish are built too (landmark-mesh.js; null on a real
+ * map). Allocates (boot only).
  */
-export function buildParkMesh(course, terrain, look, frame, poles = []) {
+export function buildParkMesh(course, terrain, look, frame, poles = [], layout = null) {
  const g = newBuild();
  const colours = parkLook(look);
  for (const k of course.kickers) addKicker(g, course, terrain, k, colours);
@@ -282,6 +285,7 @@ export function buildParkMesh(course, terrain, look, frame, poles = []) {
  for (const f of flags) addFlag(g, terrain, f, colours);
  const poleColours = pistePoleLook(look);
  for (const p of poles) addPistePole(g, terrain, p, poleColours, look.park.pistePole);
+ const landmarks = layout ? addLandmarks(g, layout, frame, terrain, look, FEATURE_KIND.LANDMARK) : 0;
  return {
   positions: Float32Array.from(g.positions),
   normals: Float32Array.from(g.normals),
@@ -292,6 +296,7 @@ export function buildParkMesh(course, terrain, look, frame, poles = []) {
   featureRails: course.features.rails.length, // the play mountain's rails and boxes (course.features)
   featureJumps: course.features.jumps.length, // and its jumps
   poles: poles.length, // the piste's edge poles (real maps)
+  landmarks, // the procedural map's lift pieces, houses and finish (landmark-mesh.js)
  };
 }
 
@@ -376,8 +381,8 @@ void main() {
  * (gl-renderer.js sharedUniforms). Builds the mesh once; update() copies the indices of the features in view and
  * allocates nothing. THREE: env.THREE.
  */
-export function createParkMesh(THREE, glScene, shared, course, terrain, look, frame, poles = []) {
- const built = buildParkMesh(course, terrain, look, frame, poles);
+export function createParkMesh(THREE, glScene, shared, course, terrain, look, frame, poles = [], layout = null) {
+ const built = buildParkMesh(course, terrain, look, frame, poles, layout);
  const indexData = new Uint32Array(Math.max(3, built.indices.length));
  const indexAttr = new THREE.BufferAttribute(indexData, 1);
  indexAttr.setUsage(THREE.DynamicDrawUsage);

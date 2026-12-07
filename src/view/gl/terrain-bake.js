@@ -1,29 +1,6 @@
-// The GL terrain's painted features, baked once at boot from the colour map (a procedural map's lift, park, village and
-// finish, until G5 makes them meshes), and half-float packing for the R16F uploads. Pure: typed arrays in, typed
-// arrays out, no GL. Heights, slopes, relief, groomed, the trees' shadows and the piste come from the rings now
-// (tile-bake.js, ADR 0015). Memory on the procedural map: paint 9.8 MB (RGBA8, 1000 × 2450) on the GPU and a CPU copy.
-
-const FEATURE_MIN_DIFF = 3;     // 0..255, a colour map texel this far from plain snow in any channel is a feature
-const FEATURE_FULL_DIFF = 24;   // 0..255, and this far is fully a feature
-
-/** 0..255: how much a colour map texel (col0) differs from plain snow (snow), as a feature weight. */
-export function featureWeight(col0, snow, o) {
- const d = Math.max(Math.abs(col0[o] - snow[o]), Math.abs(col0[o + 1] - snow[o + 1]),
-  Math.abs(col0[o + 2] - snow[o + 2]));
- if (d < FEATURE_MIN_DIFF) return 0;
- return Math.min(255, Math.round((d - FEATURE_MIN_DIFF) / (FEATURE_FULL_DIFF - FEATURE_MIN_DIFF) * 255));
-}
-
-/**
- * The painted features, RGBA bytes: the colour map as built (col0, RGBA) with a = featureWeight against its plain
- * snow (snow, RGBA, the same size). A new array; col0 is left as it is.
- */
-export function bakePaint(col0, snow) {
- const out = new Uint8Array(col0.length);
- out.set(col0);
- for (let o = 0; o < out.length; o += 4) out[o + 3] = featureWeight(col0, snow, o);
- return out;
-}
+// Half-float packing for the GL terrain's R16F uploads. Pure: typed arrays in, typed arrays out, no GL. (Heights, slopes,
+// relief, groomed, the trees' shadows and the piste come from the rings: tile-bake.js, ADR 0015; the lift, village and
+// finish are meshes: landmark-mesh.js.)
 
 // The IEEE half-float bits of the 32-bit float whose bits are b, rounded to nearest.
 function halfBits(b) {
