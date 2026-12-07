@@ -122,9 +122,28 @@ describe('steepness', () => {
   for (let y = 2150; y <= 2230; y += 4) finish.push(rowSlope(play, y));
   finish.sort((a, b) => a - b);
   const median = finish[finish.length >> 1];
-  // 36 deg: the finish run is meant to be hard but not a cliff. It stays under the rocks' 38 deg (slope-rules.js
-  // STEEP_DEG, where the art spec starts drawing them), with 2 deg of margin for the bicubic ground's ripple.
+  // Measured at grid column x=500 (this sample): the median is 34.8 deg, from the designed 33.4 deg (PITCH 0.66)
+  // plus the bicubic ground's ripple. 36 deg is the ceiling: the finish run is meant to be hard but not a cliff,
+  // under the rocks' 38 deg (slope-rules.js STEEP_DEG, where the art spec starts drawing them), 2 deg of margin.
   assert.ok(median >= 28 && median <= 36, 'the finish run is ' + median.toFixed(1));
+ });
+
+ it('the piste itself, along the centreline through the finish run, is gentler than column x=500', () => {
+  // The course runs 23 to 47 m off column 500 here, over the run-out's cut (play-slope.js), so the slope the rider
+  // meets is not the column's. Measured along the centreline between grid rows 2150 and 2230: median 22.4 deg
+  // (13.0 to 26.6). Held to 20 to 25 deg so that a change to the pitches or the run-out is seen.
+  const c = play.raw.world.course;
+  const frame = play.raw.world.frame;
+  const along = [];
+  for (let s = c.startS; s <= c.finishS; s += 2) {
+   const p = c.point(s, 0);
+   const row = frame.toGrid(p.x, p.y, { u: 0, v: 0 }).v;
+   if (row >= 2150 && row <= 2230) along.push(play.raw.world.slopeDeg(p.x, p.y));
+  }
+  along.sort((a, b) => a - b);
+  const median = along[along.length >> 1];
+  assert.ok(along.length > 30, 'the finish rows are sampled: ' + along.length);
+  assert.ok(median >= 20 && median <= 25, 'the centreline median is ' + median.toFixed(1));
  });
 
  it('has no cliff on the whole run', () => {
