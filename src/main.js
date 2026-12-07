@@ -2,6 +2,7 @@
 import { createGame } from './app.js';
 import { startLoads } from './core/boot-loads.js';
 import { loadMapSteps } from './world/map-loader.js';
+import { sceneMap } from './scenes.js';
 
 // What the game needs from the browser. devicePixelRatio and localStorage are getters, read at each use as before:
 // the ratio can change, and touching storage can throw (Safari with storage blocked), which the game catches.
@@ -12,7 +13,8 @@ import { loadMapSteps } from './world/map-loader.js';
 // it with the old CPU raycaster and skips loading three.js. If three.js fails to load or WebGL2 is missing, the game
 // warns and draws on the CPU. ?fps=1 shows frame rate and frame time.
 // ?map=test builds the test slope (the physics tests' map); without it the game opens on the steep play mountain
-// (docs/adr/0009-play-slope.md). A ?scene=<name> is authored on the test slope, so it builds that.
+// (docs/adr/0009-play-slope.md). A ?scene=<name> builds the map it is authored on (scenes.js sceneMap(): the test
+// slope, or the play mountain for the park scenes).
 // ?map=<id> for any other id loads the real map maps/<id>.terrain.json and maps/<id>.course.json (C4b, ADR 0011):
 // fetched here, built in chunks with the progress on the menu, then handed to the game. If either file fails, the
 // game warns and opens on the play mountain.
@@ -68,13 +70,13 @@ const env = Object.freeze({
  scene: query('scene'),
  renderer,
  THREE,
- map: query('map') === 'test' || query('scene') ? 'test' : 'play',
+ map: query('scene') ? sceneMap(query('scene')) : (query('map') === 'test' ? 'test' : 'play'),
  world, // a loaded real map (?map=<id>), or null
  // The menu's map picker: reload into map id ('play' is the play mountain), keeping ?cam=, ?renderer= and the rest.
  openMap(id) {
   const url = new URL(window.location.href);
   if (id === 'play') url.searchParams.delete('map'); else url.searchParams.set('map', id);
-  url.searchParams.delete('scene'); // a scene forces the test slope
+  url.searchParams.delete('scene'); // a scene picks its own map
   window.location.assign(url.href);
  },
  cam: query('cam'), // ?cam=<id>: the camera mode to start in (A, B or C)
