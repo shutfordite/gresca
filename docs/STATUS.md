@@ -2,7 +2,7 @@
 
 The one place to find where the work stands. Read this first in a new thread, then `docs/ROADMAP.md` for the
 order and `AGENTS.md` for the rules. Repo docs are canonical; the claude.ai project docs only point here.
-Updated 6 Dec 2026, round/2, on main after #107. Only the coordinator edits this file (AGENTS.md).
+Updated 7 Dec 2026, round/2 (Round 2 PR), on main after #107. Only the coordinator edits this file (AGENTS.md).
 
 ## Done
 | Package | PR |
@@ -81,37 +81,23 @@ Updated 6 Dec 2026, round/2, on main after #107. Only the coordinator edits this
 | G1 spray as a fixed pool; C4b-menu credits show once; X3 one PR per round with a QA gate | #103, #104, #105 |
 | **Round 1** (28 Nov): `flips` on events and trick names in `src/ui/`; the Look picks the loaded map's sun (El Tarter 110°); spray/powder fill styles cached (frame garbage measured); ski lead loop; ADR 0015 and `world/height-tiles.js` (G7a); spec v1.6 park look (K4a/V2); **K1** park shapes and the play mountain's park; **K2** world-height flight and landing impact; **K3** grind physics on polylines; spike `?spike=powder-pose`; ADR 0014 proposed (G4); the park drawn on both renderers (park-visible) | #107 |
 | G4: ADR 0014 accepted (owner, 6 Dec), the CPU renderer a frozen fallback | Round 2 |
+| **Round 2** (7 Dec): **G7b** the whole mountain on the GPU (ADR 0015 accepted; El Tarter GPU 40.8 → 3.7 MB, boot 13.8 → 1.4 s; rider-shadow NaN fix lights the snow; El Tarter's true 110° sun); **K4** the park drawn from spec v1.6 (jump decals with dye lines, bent rails, boxes; piste pole roles); **K5** grind poses (50-50, boardslide, lipslide, lean, wobble); **K6** grind trick names and combos; **C4c** slope classes, spike repair, cliffs eased to talus (El Tarter steepest 60° → 46°), `launchGain` gone; K-cover tests for landing and grind tunables, `railSegment` with the sim state; test-health (camera modes in one game) | Round 2 PR |
 
 ## In progress
-Round 1 merged 6 Dec (#107) without its iPad session: its verdicts below are still open. Round 2 is on `round/2`.
-
-| Stream | Package | Branch |
-|---|---|---|
-| S4 | **G7b** the whole mountain on the GPU (ADR 0015) | `s4/g7b-whole-mountain` |
-| S4 | **K4** park features on screen (spec v1.6) | `s4/k4-park-look` |
-| S4 | Test-health (QA): one game across camera modes; one real-map sun boot | `s4/test-health-2` |
-| S3 | **K5** grind poses | `s3/k5-grind-poses` |
-| S1 | **K6** grind trick names | `s1/k6-grind-names` |
-| S5 | **C4c** steepness and data defects (R5); `launchGain` removed | `s5/c4c-slope-rules` |
-| S2 | K-cover: landing and grind tunables tested, `railSegment` with the sim state | `s2/k-cover` |
-
-Held for Round 3: S2 ollie preload (needs a Shared crouch field), S3 deep powder pose (needs the A/B verdict),
-K-tuning (needs the park verdict).
+Round 2 PR, waiting on the owner's iPad session and merge. Round 1's verdicts are still open too (rows below).
 
 ## Next, in order
-- **Test-health (QA, Round 2):** `test/camera-follows-mode.test.js` rides one game across the camera modes instead of a
-  game per mode (about 4 s saved; the suite is 6.4% over main after Round 1 and must pay it back).
-- **G7b** (G4 answered 6 Dec: ADR 0014 accepted, CPU renderer a frozen fallback) (S4: clipmap sampling of the height
-  tiles, `paint-window.js` gone in GPU mode; the open questions in the Debt row below), with **G8** bakes in a worker
-  alongside; then G5 and G6.
-- **K4** (S4) park features on screen from spec v1.6 (rails and boxes as GPU meshes, jumps with dye lines; piste
-  pole roles); **K5** (S3) grind poses and **K6** (S1) grind trick names, now that K3 is in. K-tuning after the
-  owner rides the park (pitch, `CRASH_IMPACT`, balance drift).
-- S2: **ollie preload** (a Shared `AnimInput` crouch field first); K3's entry from beside a rail uses today's jump.
-- S3: the deep powder pose for real once the owner picks a spike variant (A or B), with the deep-powder scene.
-- S4: then **V1's environment look in game** (trees, sky, backdrop ridge, decision 5); F1 rider scale per camera
-  mode (decision 7); E4 tilt-shift and haze.
-- S5: **C4c** R5 slope and data-defect rules (El Tarter's 60° slopes); `launchGain` out of the world data.
+- **Round 3 test-health (QA):** `grind-names.test.js` keeps one façade ride (board 50-50); the other cases call
+  `grindName`/`comboName`, plus the missing fallback branches (about 2.5 s summed; restores `src/ui` branch coverage).
+- **Shared:** `AnimInput.grindLean` and `grindBalance` (K5 reads `RiderState.grind` meanwhile); scenes that place the
+  rider on the play mountain's park features (`{feature: i}`; the grind scenes only know the test slope's rails).
+- S2: **ollie preload** (a Shared `AnimInput` crouch field first). K-tuning after the owner rides the park (pitch,
+  `CRASH_IMPACT`, balance drift).
+- S3: the deep powder pose for real once the owner picks A or B; K5 pose changes from the owner's verdict.
+- S4: **G5** features without the colour map (then drop its canvas at boot) and **G6** the rider and spray on the GPU;
+  **G8** bakes in a worker (S4, S5; C4c's slope rules and the corridor tiles go there too); V1's environment look in
+  game; F1 rider scale per camera mode; E4.
+- S5: corridor tiles built lazily cause slow frames (G7b): build them ahead or in G8.
 - TD (time of day) after K; U (street) after K, G7 and TD0.
 
 ## Waiting on the owner
@@ -129,6 +115,10 @@ Verdicts and one-tap jobs only; everything else is the agents'. The coordinator 
 | **Park palette** (spec v1.6, K4a): lip and knuckle lines, takeoff and landing snow, box colours, the deeper yellow pole | The board `docs/art/v1.6/park.png` on `round/1` | 28 Nov |
 | **Deep powder pose** (spike, Round 1): A `?spike=powder-pose` or B `?spike=powder-pose2`, or neither | Round 1 preview, slow through deep off-piste snow | 28 Nov |
 | **Trick name wording**: "Double front flip" (kept) or "Double frontflip" | Round 1 preview, land a flip | 28 Nov |
+| **El Tarter whole** (G7b, Round 2): ride off the run in any direction; smooth, no hitches far off-piste? fps against main (headless software GL measured about 15% slower frames; the iPad decides). The snow is now sunlit | Round 2 preview, `?map=el-tarter` | 7 Dec |
+| **Park look in game** (K4, Round 2): the warm takeoff tint, sidewall darkness, dye line widths, rails and boxes, the deeper yellow pole | Round 2 preview, play mountain | 7 Dec |
+| **Grind poses** (K5, Round 2): 50-50, boardslide and lipslide (board and skis), the wobble before a drop | Round 2 preview, the jib | 7 Dec |
+| **Grind names** (K6, Round 2): ski names "Straight slide", "Frontside slide", "Blindside slide"; boxes read like rails (no "Box" prefix) | Round 2 preview | 7 Dec |
 
 ## Debt
 Known issues and review notes left for later. Each stream's next package clears one of its rows or says why not in
@@ -141,7 +131,7 @@ its PR; the coordinator adds rows from reviews and raises any row older than a w
 | Scenes `ride-board` and `ride-ski` never ride straight (scene inputs merge step to step, so "straight" still turns); fixing it changes their shots | S4 | X1 | next S4 package |
 | Pose tuning: ski tuck reads as a blob from behind, ski brake legs look short, board toe-side brake looks like kneeling at yaw 90 | S3 | #69, #51 | K5 or sooner |
 | `RA.applyBody` still allocates per frame: the compression `forEach` closures, the board lead's pair arrays, `copyJ`; plus `projectRider` closures in the spec (about 50 KB a frame with the rider projection) | S3, S6 | #66, Round 1 | next S3 package |
-| C2 leftovers: `START_HEADING`/`MENU_HEADING` grid headings on the procedural maps; minimap in grid orientation (north-up for real maps?) | S5, S1 | #26 | G7 (the paint window goes) |
+| C2 leftovers: `START_HEADING`/`MENU_HEADING` grid headings on the procedural maps; minimap in grid orientation; on real maps the GPU minimap is painted from the terrain in the run's frame since G7b, north-up is one line (owner's call) | S5, S1 | #26 | G7 (the paint window goes) |
 | The view keeps the spec's clockwise sign for `pathTurn` and `riderYaw` (#58); tidy it | S3 | #58 | optional |
 | The design canvas copy of the art spec (claude.ai "Gresca Rider Style Prototypes") must be re-synced after every spec version | S6 | #18 | each spec version |
 | Deep powder pose: a spike (`?spike=powder-pose`, `powder-pose2`) waits on the owner's pick; no scene has deep powder for shots | S3, Shared (`scenes.js`) | #84, Round 1 | after the verdict |
@@ -152,22 +142,21 @@ its PR; the coordinator adds rows from reviews and raises any row older than a w
 | Real snow data: `terrain.powder` is a shape model (hollows, ridges, steepness, patches); a snow-depth raster at bake time could replace it through `Terrain.create({ powder })` | S5 | #85 | after C4b |
 | `course.test.js` fall-line check moved to world metres (`g.raw`): through the map view, grid rounding of 1e-13 m swung it 1.3e-12 rad on a nearly level spot. Other map-view checks with 1e-12 tolerances may be as fragile | Shared (`test/map-view.js`) | #88 | next map-view change |
 | Real maps: lifts, village and finish line aren't painted; the start heading is the window's start-to-finish direction, not the run's first bend | S4, S2 | #79 | G5; with C4c |
-| El Tarter has 60° slopes the bake warned about | S5 | #79 | C4c |
-| Piste pole colours have spec roles in v1.6 (`park`, Round 1); the Look still reads `sprites.pistePole` from its unspecified list. Poles on bends are spaced along the centreline | S4 | #82, Round 1 | K4 |
 | Camera modes: `horizonFrac` per mode is the spike's, not tuned; the rider draws smaller in B and C; `Gresca.config.camBack` is mode A's | S4 | #94 | F1 |
 | The rider tap box is estimated from the camera (boots to 1.9 m), so it stays at the boots in a jump | S1, S4 | #95 | G6 |
 | Park: the mega ramp lands at 6.6 m/s (under the 7 m/s soft limit) and L/XL landing slopes are within about 18° of the descent angle, held by the landing-height cap of 10 in `core/contracts.js` | Shared, S5 | Round 1 K1 | K-tuning after the park ride |
-| The map picker is a frozen catalog in `src/ui/map-catalog.js`; two `styles/menu.css` lines are over 120 characters | S1 | #99 | U (map search); next S1 PR |
-| G7b open questions (ADR 0015): the mesh past the map's edge; which levels relief, groomed, sun visibility and piste get rings at; spreading tile builds over frames; what the CPU fallback draws after a lost context if G5 drops the colour map | S4 | Round 1 G7a | G7b brief |
-| `test/page.test.js` `PENDING_ROOTS` still lists `map-loader.js`, loaded since C4b | Shared | Round 1 | next page.test change |
-| `state.railSegment` is made lazily in `sim/step.js`: make it with the sim state | S2, Shared | Round 1 K3 | next sim package |
-| `launchGain` is still in the world data and its validator, unused since K2 | S5 | Round 1 K2 | next S5 package |
 | `MAP_ID` in `core/config.js` may be redundant now the Look takes the map id from the world | Shared | Round 1 | next config change |
-| Untested tunables: landing speed loss (`LANDING.SOFT_LOSS`, `HARD_LOSS`, `MAX_LOSS`); `GRIND.CRASH_PUSH`, `DROP_SIDE_SPEED`, `LIFT_MIN_SPEED` (bounds in flight and grind tests) | S2 | Round 1 QA | next S2 package |
-| `alpha-style.test.js` asserts `<= 101`, not that a second identical stretch adds none | S4 | Round 1 QA | next S4 package |
-| `real-map` two-boot sun test repeats `look-contract`'s cases: one boot will do | S4 | Round 1 QA | next S4 package |
-| `play-slope.test.js` steep band 28–36° over the finish needs a comment on why 36 | S5 | Round 1 QA | next S5 package |
-| Park features are drawn plain (bars, posts, flags from today's colours) until K4; the left lip flag of a jump looks unpoled in the GPU shot; `gl-park.test.js` now asserts no old-kind kickers or rails on the play mountain (it asserted the bug: all-zero) | S4 | Round 1 park-visible | K4 |
+| The map picker is a frozen catalog in `src/ui/map-catalog.js` | S1 | #99 | U (map search) |
+| `play-slope.test.js` 36° comment is wrong: the finish median measures 34.8° (designed 33.4°) and column x=500 runs 23–47 m off the centreline; sample along the centreline and state the measured median | S5 | Round 2 QA | next S5 package |
+| `slopeClass()` in `world/slope-rules.js` is exported and unused; `world.slopes.classAt` waits for rocks (S4) and a slide-out rule (S2) | S5 | Round 2 C4c | next S5 package |
+| C4c's talus easing stops after 24 passes (a tall sheer wall only partly eases); slope rules add about 0.2–0.5 s to El Tarter's load | S5 | Round 2 C4c | G8 |
+| Branch coverage down: `src/ui` 97 → 94% (K6 fallbacks), `src/view/look` 93 → 90% (`checkPark` with a missing or partial `park`) | S1, S4 | Round 2 QA | Round 3 test-health; next S4 package |
+| G7b: the relief sign is pinned only by a GLSL regex; `tile-textures.js` 57% covered (GPU-only, relies on CI `gl-smoke`) | S4 | Round 2 QA | next S4 package |
+| Exports only used in their own file: `HEIGHT_ROWS`, `JUMP_LOOK`, `RAIL_LOOK`, `URGENT_TEXELS` | S4 | Round 2 QA | next S4 package |
+| The 1000 × 2450 m colour-map canvas is still created at boot in GPU mode | S4 | Round 2 G7b | after G5 |
+| K4 left: no corduroy on jumps, no rail drop shadows, dye `shade` roles unused, the mega ramp's gap unpainted, box depth 0.2 m (not in the spec); the park mesh builds in about 0.4 s at boot (Node) | S4, S6 | Round 2 K4 | after the park-look verdict |
+| K5 left: the ski tuck from behind; slide poses live in the animation layer, not the spec (S6 could version them); the lipslide differs subtly from the boardslide | S3, S6 | Round 2 K5 | after the pose verdict |
+| `scenes.test.js` is the slowest file (13.6 s) | Shared | Round 2 QA | a test-health round |
 
 `?rot=<deg>` places the procedural map rotated (debug).
 
