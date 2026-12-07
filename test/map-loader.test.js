@@ -159,15 +159,51 @@ describe('the ground', () => {
 });
 
 describe('the corridor detail', () => {
- it('makes no tile while loading: tiles are built on demand', () => {
-  const loaded = loadMap(PAIR.terrain, PAIR.course);
+ it('builds no tile while loading when asked not to: tiles are then built on demand', () => {
+  const loaded = loadMap(PAIR.terrain, PAIR.course, { buildAtLoad: false });
   assert.equal(loaded.corridor.stats().built, 0);
   assert.ok(loaded.corridor.stats().members > 0);
  });
 
+ it('builds every tile during the load, so riding builds none and the heights do not change', () => {
+  const eager = loadMap(PAIR.terrain, PAIR.course);
+  const lazy = loadMap(PAIR.terrain, PAIR.course, { buildAtLoad: false });
+  const members = eager.corridor.stats().members;
+  assert.equal(eager.corridor.stats().built, members, 'every tile of the corridor is built at load');
+  const c = eager.course;
+  const p = { x: 0, y: 0 };
+  for (let s = c.startS; s <= c.finishS; s += 3) {
+   for (const d of [-9, 0, 9]) {
+    c.point(s, d, p);
+    assert.equal(eager.terrain.height(p.x, p.y), lazy.terrain.height(p.x, p.y), 'same height at s ' + s);
+   }
+  }
+  assert.equal(eager.corridor.stats().built, members, 'riding the run built no tile');
+  assert.ok(lazy.corridor.stats().built > 0, 'the lazy world did build on the ride');
+ });
+
+ it('buildSome builds at most the work it is given, and never past the cache size', () => {
+  const w = loadMap(PAIR.terrain, PAIR.course, { buildAtLoad: false });
+  const members = w.corridor.stats().members;
+  const SLICE = 5; // tiles
+  let slices = 0;
+  for (let left = members; left > 0; slices++) {
+   const before = w.corridor.stats().built;
+   const unbuilt = w.corridor.buildSome(SLICE);
+   const made = w.corridor.stats().built - before;
+   assert.ok(made > 0 && made <= SLICE, 'a slice of ' + SLICE + ' built ' + made);
+   assert.equal(unbuilt, members - w.corridor.stats().built);
+   left = unbuilt;
+  }
+  assert.equal(slices, Math.ceil(members / SLICE));
+  const small = loadMap(PAIR.terrain, PAIR.course, { maxTiles: 10 });
+  assert.equal(small.corridor.stats().cached, 10);
+  assert.equal(small.corridor.stats().evicted, 0, 'building ahead evicts nothing');
+ });
+
  const WAVE_M = 0.5; // m, a test refinement: a ripple the base does not have
  const ripple = (x, y) => WAVE_M * Math.sin(x / 9) * Math.cos(y / 7);
- const rippled = loadMap(PAIR.terrain, PAIR.course, { refiners: [ripple] });
+ const rippled = loadMap(PAIR.terrain, PAIR.course, { refiners: [ripple], buildAtLoad: false });
  const { terrain, course, corridor } = rippled;
 
  it('applies inside the corridor and not outside it', () => {

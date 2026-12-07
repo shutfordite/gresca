@@ -100,7 +100,7 @@ window's code under the CPU path; the GPU path never builds it. The alternatives
   a frame, 4 when the next tile is within 8 of its texels of being needed. **A ring move** (a level-0 column, 4
   tiles) costs about 40 ms in Node whole, so it is always spread. Riding El Tarter's Àliga top to bottom at 30 m/s
   costs 0.3 to 0.5 ms a frame on average in Node; the slow frames left are the corridor's detail tiles being built
-  under `terrain.height()` (S5's, lazily) and garbage collection. The boot bakes about 60 tiles: 0.5 s in Node.
+  under `terrain.height()` (S5's; since S5 "corridor ahead" the loader builds them all at load) and garbage collection. The boot bakes about 60 tiles: 0.5 s in Node.
 - **The mesh past the map's edge:** heights are read clamped to the map (the edge's height continues), fragments
   past the edge are discarded, and the sky shows there, as before. A camera off the map still reads the nearest
   rings, clipped to the map.

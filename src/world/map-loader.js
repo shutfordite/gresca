@@ -2,7 +2,7 @@
 // same world object the procedural maps give: the terrain layer stack, the MapFrame, the Course of the run, trees,
 // plus the map's sun, horizon and credits. Pure and without fetch or timers: loadMapSteps() is a generator that
 // yields progress between chunks, so the caller (C4b) decides when to run each (docs/adr/0006, 0010; R1, R5).
-// Memory (El Tarter, 7 x 7 km at 10 m): the heights 2 MB, the course under 0.2 MB, the corridor tiles at most 2 MB,
+// Memory (El Tarter, 7 x 7 km at 10 m): the heights 2 MB, the course under 0.2 MB, the corridor tiles at most 2 MB (all built at load: 1.5 MB),
 // the trees about 1 MB, the lookups 0.1 MB, the slope classes 0.5 MB: about 6.5 MB held, 10 MB at the peak decoding.
 import { Terrain } from './terrain.js';
 import { createMapFrame } from './map-frame.js';
@@ -20,6 +20,7 @@ import { applySlopeRules, createSlopeClassLookup } from './slope-rules.js';
 export const CORRIDOR_MARGIN_M = 150;
 const MARK_STEP_M = 16;        // m of s between the discs that mark the corridor's tiles
 const MARK_PER_CHUNK = 64;     // discs marked per chunk
+const BUILD_TILES_PER_CHUNK = 16; // corridor height tiles built per chunk (about 0.5 ms in Node)
 const TREE_TILES_PER_CHUNK = 8; // corridor tiles of trees placed per chunk
 const PLACEHOLDER_WIDTH_M = 30; // m, the width of the first course, which only gives the centreline
 /** m, the groomed snow eases out over this far past the piste's edge. */
@@ -69,8 +70,10 @@ function buildCourse(terrainFile, courseFile, terrain, base) {
  * Builds a world in chunks. A generator: each next() does one chunk and yields {phase, fraction} (phase one of
  * LOAD_PHASES, fraction 0..1 of the whole load); it returns the world when done. Throws an Error naming the file and
  * field when either file does not validate. terrainInput and courseInput: parsed objects or JSON text. opts:
- * refiners (a list of (x, y) -> m, extra corridor refinements; see corridor-layer.js) and maxTiles (cache size).
- * The world: {id, name, frame, terrain, course, trees, treeCells, treeArr, corridor ({contains, prefetch, stats}),
+ * refiners (a list of (x, y) -> m, extra corridor refinements; see corridor-layer.js), maxTiles (cache size) and
+ * buildAtLoad (default true: the corridor's 2 m height tiles are built during the load, a few per chunk, so riding
+ * never builds one; false leaves them to be built on demand).
+ * The world: {id, name, frame, terrain, course, trees, treeCells, treeArr, corridor ({contains, prefetch, buildSome, stats}),
  * sky ({sun: {azimuthDeg, elevationDeg} compass deg, horizon, treeSet}), piste ({difficulty}), credits ([string]),
  * licence, warnings, slopes ({classAt(x, y): SLOPE_CLASS of the file's data, before and after: counts per class
  * and maxDeg, spikesRepaired}: slope-rules.js)}.
@@ -102,6 +105,7 @@ export function* loadMapSteps(terrainInput, courseInput, opts = {}) {
  yield { phase: 'course', fraction: 0.55 };
 
  yield* markCorridor(course, corridor);
+ if (opts.buildAtLoad !== false) yield* buildCorridorTiles(corridor);
  const treeCells = new Map();
  const treeArr = [];
  const treeWorld = { frame, course, slopeDeg: baseSlopeDeg(base), width: nx * cellM, length: ny * cellM };
@@ -110,7 +114,12 @@ export function* loadMapSteps(terrainInput, courseInput, opts = {}) {
  return {
   id: terrainFile.id, name: courseFile.name, frame, terrain, course, treeCells, treeArr,
   trees: createTreeLookup(treeCells, frame),
-  corridor: Object.freeze({ contains: corridor.contains, prefetch: corridor.prefetch, stats: corridor.stats }),
+  corridor: Object.freeze({
+   contains: corridor.contains,
+   prefetch: corridor.prefetch,
+   buildSome: corridor.buildSome,
+   stats: corridor.stats,
+  }),
   sky: Object.freeze({ sun: courseFile.sun, horizon: courseFile.horizon, treeSet: courseFile.treeSet }),
   piste: Object.freeze({ difficulty: courseFile.run.difficulty }), // the run's OpenSkiMap difficulty ('advanced')
   credits: [...new Set(terrainFile.sources.map((s) => s.attribution))],
@@ -154,8 +163,14 @@ function* markCorridor(course, corridor) {
   const s = Math.min(i * MARK_STEP_M, course.length);
   course.point(s, 0, at);
   corridor.markDisc(at.x, at.y, course.widthAt(s) / 2 + CORRIDOR_MARGIN_M);
-  if ((i + 1) % MARK_PER_CHUNK === 0) yield { phase: 'corridor', fraction: 0.55 + 0.25 * (i + 1) / count };
+  if ((i + 1) % MARK_PER_CHUNK === 0) yield { phase: 'corridor', fraction: 0.55 + 0.15 * (i + 1) / count };
  }
+ yield { phase: 'corridor', fraction: 0.7 };
+}
+
+// Builds the corridor's height tiles ahead of any rider, a slice per chunk (El Tarter: 311 tiles, 1.5 MB, about 12 ms).
+function* buildCorridorTiles(corridor) {
+ while (corridor.buildSome(BUILD_TILES_PER_CHUNK) > 0) yield { phase: 'corridor', fraction: 0.75 };
  yield { phase: 'corridor', fraction: 0.8 };
 }
 

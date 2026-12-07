@@ -26,7 +26,7 @@ const tileKey = (iu, iv) => (iu + KEY_OFFSET) * KEY_STRIDE + (iv + KEY_OFFSET);
  * A corridor layer for a map placed by frame (world/map-frame.js). o: {frame, refiners (optional list of (x, y) -> m,
  * the refinements the tiles hold: each must fade to 0 by the corridor's edge, because outside the tiles the layer is
  * 0), maxTiles (default DEFAULT_MAX_TILES)}. Returns {layer, markDisc(x, y, r), contains(x, y), prefetch(x, y),
- * memberTiles(), stats()}: `layer` goes into Terrain.create({detail: layer}); the rest is for the loader.
+ * buildSome(count), memberTiles(), stats()}: `layer` goes into Terrain.create({detail: layer}); the rest is for the loader.
  * Memory: maxTiles * TILE_BYTES at most, plus 8 bytes per tile of the corridor for its key.
  */
 export function createCorridorLayer({ frame, refiners = [], maxTiles = DEFAULT_MAX_TILES }) {
@@ -126,6 +126,23 @@ export function createCorridorLayer({ frame, refiners = [], maxTiles = DEFAULT_M
   /** Builds the tile holding world (x, y) now if it is in the corridor (call it a little ahead of the rider). */
   prefetch(x, y) {
    tileAt(x, y, true);
+  },
+  /**
+   * Builds up to count member tiles not yet cached (work units: one tile each), in key order, and stops at maxTiles
+   * held so it never evicts. Returns how many member tiles are still unbuilt (0 when all are held). The loader calls
+   * it in small slices so that no frame or load step pays for more than a few tiles.
+   */
+  buildSome(count) {
+   let budget = count;
+   for (const key of [...members].sort((a, b) => a - b)) {
+    if (cache.has(key)) continue;
+    if (budget <= 0 || cache.size >= maxTiles) break;
+    cache.set(key, buildTile(Math.floor(key / KEY_STRIDE) - KEY_OFFSET, (key % KEY_STRIDE) - KEY_OFFSET));
+    budget--;
+   }
+   let unbuilt = 0;
+   for (const key of members) if (!cache.has(key)) unbuilt++;
+   return cache.size >= maxTiles ? 0 : unbuilt;
   },
   /** The corridor's tiles, sorted by key: [{iu, iv}] (grid tile indices, TILE_M m each). */
   memberTiles() {
