@@ -1,7 +1,7 @@
 // The colour map the raycaster reads (D2 replaces it with per-pixel shading): snow, rock, lift, trees, park, village.
 import { W0, H0 } from '../world/course.js';
 import { hash } from '../world/noise.js';
-import { paintWindow } from './paint-window.js';
+import { paintWindow, runWindow } from './paint-window.js';
 
 const MINIMAP_W = 42;  // px, the minimap canvas (index.html #mc)
 const MINIMAP_H = 103;
@@ -15,22 +15,81 @@ const DRIFT_SHARE = 0.6;        // 0..1, how much of the grain is drifts (the re
  * Paints the colour map of the built world into view.map (one px per m of the map's grid), keeps its pixels as
  * view.col (live, ski tracks go here) and view.col0 (as built) and the frame that places it in the world as
  * view.mapFrame, and draws the minimap from it. look: the Look (view/look/look.js), for every colour. keepSnow
- * (optional): also keep the plain snow before the features are painted over it as view.colSnow (the GPU terrain
- * shades the snow itself and takes only the features from the colour map; it also bakes its own soft tree shadows,
- * so the painted ones are left out).
+ * (optional, the GPU terrain): also keep the plain snow before the features are painted over it as view.colSnow (the
+ * GPU terrain shades the snow itself and takes only the features from the colour map; it also bakes its own soft tree
+ * shadows, so the painted ones are left out). A real map with keepSnow paints no colour map at all (ADR 0015: the GPU
+ * draws the whole mountain from the terrain): only the run's window frame and the minimap, and the colour map waits
+ * for ensureColourMap() (the CPU fallback).
  */
 export function buildColourMap(view, world, minimap, look, keepSnow = false) {
+ if (keepSnow && !world.layout) {
+  const area = runWindow(world, W0, H0);
+  placeColourMap(view, area);
+  paintMinimap(minimap, world, area, look);
+  view.colourMapLater = { world, minimap, look };
+  return;
+ }
  // A real map (no layout) is painted in a window along its run (paint-window.js); the procedural map is its grid.
  const area = world.layout ? { frame: world.frame, bounds: world.terrain.bounds } : paintWindow(world, W0, H0);
- view.mapFrame = area.frame;
- view.mapBounds = area.bounds; // the colour map's rectangle in the world, for the minimap dot
- view.mapFits = area.fits !== false; // false: the run is larger than the window and its ends are cut off
+ placeColourMap(view, area);
  paintColourMap(view.mx, world, area, look, () => {
   if (keepSnow) view.colSnow = view.mx.getImageData(0, 0, W0, H0).data;
  }, !keepSnow);
  view.col = view.mx.getImageData(0, 0, W0, H0).data;
  view.col0 = view.col.slice();
+ view.colourMapLater = null;
  minimap.getContext('2d').drawImage(view.map, 0, 0, W0, H0, 0, 0, MINIMAP_W, MINIMAP_H);
+}
+
+/**
+ * Builds the colour map the GPU terrain left for later (buildColourMap with keepSnow on a real map), once: the CPU
+ * raycaster calls this before it draws (no WebGL2 after all, or a lost context). About 50 MB and a second or two on
+ * El Tarter. Nothing when the colour map is built.
+ */
+export function ensureColourMap(view) {
+ const later = view.colourMapLater;
+ if (later === null) return;
+ buildColourMap(view, later.world, later.minimap, later.look, false);
+}
+
+// The colour map's place: its frame in the world, its rectangle (for the minimap dot) and whether the run fits it.
+function placeColourMap(view, area) {
+ view.mapFrame = area.frame;
+ view.mapBounds = area.bounds; // the colour map's rectangle in the world, for the minimap dot
+ view.mapFits = area.fits !== false; // false: the run is larger than the window and its ends are cut off
+}
+
+/**
+ * The minimap of a real map straight from its terrain (no colour map): one sample of the snow's tone per minimap px
+ * over the run's window (area: paint-window.js runWindow), lit from the slope on the window's grid as the colour map
+ * is, groomed on the piste, rock where steep. About 4300 samples.
+ */
+function paintMinimap(minimap, world, area, look) {
+ const mm = minimap.getContext('2d');
+ const img = mm.createImageData(MINIMAP_W, MINIMAP_H);
+ const D = img.data;
+ const rgb = [0, 0, 0];
+ const at = { x: 0, y: 0 };
+ const g = { gx: 0, gy: 0 };
+ const s = { u: 0, v: 0 };
+ for (let j = 0; j < MINIMAP_H; j++) {
+  for (let i = 0; i < MINIMAP_W; i++) {
+   area.frame.toWorld((i + 0.5) * W0 / MINIMAP_W, (j + 0.5) * H0 / MINIMAP_H, at);
+   world.terrain.gradient(at.x, at.y, g);
+   area.frame.vecToGrid(g.gx, g.gy, s); // the slope on the window's grid, m/m
+   const sh = Math.max(0.55, Math.min(1.12, 0.86 - (s.u + s.v) * 0.22)); // as paintSnow
+   const lit = Math.max(0, Math.min(1, (sh - 0.55) / 0.5));
+   const m = world.terrain.groomed(at.x, at.y);
+   const rock = Math.max(0, Math.min(1, (Math.hypot(s.u, s.v) - 0.5) * 4)) * (1 - m);
+   look.terrainTone(lit, m, 0, rock, rgb, 0, 0);
+   const o = (j * MINIMAP_W + i) * 4;
+   D[o] = rgb[0];
+   D[o + 1] = rgb[1];
+   D[o + 2] = rgb[2];
+   D[o + 3] = 255;
+  }
+ }
+ mm.putImageData(img, 0, 0);
 }
 
 /**

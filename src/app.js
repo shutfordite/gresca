@@ -5,7 +5,7 @@ import { createRng, reseed } from './core/rng.js';
 import { createWorld, buildWorld } from './world/build.js';
 import { createEventBus, onStep } from './core/events.js';
 import { createInputLog } from './core/input-log.js';
-import { createRider, createSession, resetDerived } from './sim/state.js';
+import { createRider, createSession, createSimState, resetDerived } from './sim/state.js';
 import { createTimestep, snapInterpolation, advance } from './sim/timestep.js';
 import { createSpray, clearSpray } from './sim/particles.js';
 import { createInput } from './input/input.js';
@@ -117,7 +117,7 @@ export function createGame(env) {
  // so no allocation.
  const sim = {
   state: {
-   rider, session, spray, gradient: { gx: 0, gy: 0 }, where: { s: 0, d: 0, tx: 0, ty: 1 },
+   ...createSimState(rider, session, spray),
    near: new Array(world.trees.maxNear).fill(null),
   },
   input,

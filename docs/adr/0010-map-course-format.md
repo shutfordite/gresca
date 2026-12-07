@@ -23,7 +23,7 @@ park, sun, widths and finish by hand. Fields, in this order:
 | `widths` | `[[s, widthM], …]`: stops in s order, the first at s 0, straight lines between, constant past the ends; 4 to 200 m |
 | `startS`, `finishS` | m of s: start before finish, at least 50 m apart, finish within the run |
 | `meanSlopeDeg` | deg, `atan(drop / (finishS - startS))` of the run, measured on the terrain; within 1 deg or it is rejected |
-| `kickers[]` | `{s, d, halfWidth, depth, big, launchGain?}` in the Course contract's units (m; `launchGain` 0.5 to 3, dimensionless), in s order |
+| `kickers[]` | `{s, d, halfWidth, depth, big}` in the Course contract's units (m), in s order (`launchGain` removed in Round 2, C4c) |
 | `rails[]` | `{s0, s1, d, h, t}`: `t` is `"rail"` or `"box"`, `h` the top above the snow (m), in s0 order |
 | `sun` | `{azimuthDeg, elevationDeg}` in **compass** degrees: the one place this file has them (the art spec's `maps[id].sun`) |
 | `treeSet` | `"sugi"` or `"pine"` (the art spec's tree sets) |

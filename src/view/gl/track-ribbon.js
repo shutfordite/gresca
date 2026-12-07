@@ -1,9 +1,11 @@
 // The GPU ski track: one instanced ribbon mesh drawn over the terrain from the equipment's trail (track-trail.js). Each
-// sample is a quad draped on the height texture exactly as the snow mesh is; the fragment shader presses a groove into
+// sample is a quad draped on the height rings as the snow mesh is; the fragment shader presses a groove into
 // it (darker floor, a lit lip on the sun side, streaks where the equipment skidded) by multiplying the snow beneath.
 // The ring's Float32Array is the GPU buffer's source: each frame uploads only the samples added since the last.
 import { PROJECT_GLSL } from './gl-projection.js';
 import { FOG_GLSL } from './snow-material.js';
+import { TILE_GLSL } from './tile-textures.js';
+import { sunVisibilityUniforms } from './sun-visibility.js';
 import { TRAIL_CAPACITY, SAMPLE_FLOATS } from '../track-trail.js';
 
 export const MIN_WIDTH_PX = 2.5; // canvas px, the narrowest the ribbon is drawn; narrower ones widen and fade instead
@@ -57,9 +59,7 @@ ${TUNE}
 in vec2 corner;            // end of the segment (0 prev, 1 this), side (-1, +1)
 in vec4 aA;                // x, y (m, world) of this sample, and of the previous one
 in vec4 aB;                // half-width here and at the previous sample (m), depth 0..1, smear 0..1
-uniform sampler2D uHeight; // m, R32F, one texel per grid metre
-uniform vec2 uMapSize;     // texels
-uniform vec2 uCamGrid;     // m, the camera on the grid
+${TILE_GLSL}
 uniform vec2 uGridU;       // world unit vector of grid +u
 uniform vec2 uGridV;       // world unit vector of grid +v
 ${PROJECT_GLSL}
@@ -72,15 +72,14 @@ out float vLaneM;          // m across the ribbon from its centre line
 out float vHalf;           // m, the ribbon's half-width here
 out float vStrength;       // 0..1, how much of its darkness a ribbon narrower than MIN_WIDTH_PX keeps
 out float vPx;             // canvas px, the ribbon's width on the screen here
-float heightAt(ivec2 p) {
- return texelFetch(uHeight, clamp(p, ivec2(0), ivec2(uMapSize) - 1), 0).r;
-}
+// m, the height at grid uv: linear between the texels of the finest ring that holds it (the snow mesh's level there)
 float heightBilinear(vec2 uv) {
- vec2 f = floor(uv);
- vec2 t = uv - f;
- ivec2 p = ivec2(f);
- float low = mix(heightAt(p), heightAt(p + ivec2(1, 0)), t.x);
- float high = mix(heightAt(p + ivec2(0, 1)), heightAt(p + ivec2(1, 1)), t.x);
+ int level = tileLevel(uv);
+ float s = exp2(float(level));
+ vec2 f = floor(uv / s) * s;
+ vec2 t = (uv - f) / s;
+ float low = mix(tileHeight(f, level), tileHeight(f + vec2(s, 0.0), level), t.x);
+ float high = mix(tileHeight(f + vec2(0.0, s), level), tileHeight(f + vec2(s, s), level), t.x);
  return mix(low, high, t.y);
 }
 void main() {
@@ -208,9 +207,9 @@ export function createTrackRibbon(THREE, glScene, shared, trail, look) {
   vertexShader: VERTEX,
   fragmentShader: FRAGMENT,
   uniforms: {
-   uHeight: shared.uHeight, uMapSize: shared.uMapSize, uCamGrid: shared.uCamGrid, uGridU: shared.uGridU,
-   uGridV: shared.uGridV, uCam: shared.uCam, uDir: shared.uDir, uScreen: shared.uScreen, uClip: shared.uClip,
-   uSun: shared.uSun, uFar: shared.uFar, uFogLut: shared.uFogLut,
+   ...sunVisibilityUniforms(shared), // the height rings, the grid and the sun
+   uCam: shared.uCam, uDir: shared.uDir, uScreen: shared.uScreen, uClip: shared.uClip,
+   uFar: shared.uFar, uFogLut: shared.uFogLut,
    uFloor: { value: new THREE.Vector3(look.floor[0], look.floor[1], look.floor[2]) },
   },
   transparent: true,

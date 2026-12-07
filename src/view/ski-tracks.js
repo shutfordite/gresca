@@ -15,6 +15,7 @@ const DEPTH_DEEP = 0.8;  // the same braking or skidding
  */
 export function markTrack(view, rider, rig) {
  recordTrail(view.trail, rider, rig);
+ if (view.col === null) return; // a real map on the GPU: no colour map until the CPU fallback draws
  if (rider.grind || rider.crashTimer > 0 || rider.z > AIRBORNE_Z) return;
  const col = view.col;
  const col0 = view.col0;
@@ -41,7 +42,7 @@ function darken(col, col0, i, dk) {
 
 /** Wipes every track (a new run). */
 export function clearTracks(view) {
- view.col.set(view.col0);
+ if (view.col !== null) view.col.set(view.col0);
  view.trackRows.v0 = 0;
  view.trackRows.v1 = view.map.height - 1;
  clearTrail(view.trail);

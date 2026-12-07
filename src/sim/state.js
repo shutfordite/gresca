@@ -1,5 +1,6 @@
 // The simulation's state objects: the rider (position, motion, air, grind, crash) and the session (phase, score, rig).
 // The fields are the RiderState contract (core/contracts.js); SimEvents go into session.events.
+import { newSegment } from './grind.js';
 
 /**
  * A new rider state (RiderState, core/contracts.js), all in map units: x, y (m), vx, vy (m/s), heading (rad, the
@@ -51,4 +52,15 @@ export function createSession() {
 /** Records a SimEvent {type, t: session time (s), ...fields} for this step. Events are rare: a few per second. */
 export function pushEvent(session, type, fields) {
  session.events.push(Object.assign({ type, t: session.time }, fields));
+}
+
+/**
+ * The state step() reads and writes: rider, session, spray (sim/particles.js) and its scratch, made once so a step
+ * allocates nothing: gradient (m/m, also the fall line's out), where (the rider on the course: s, d in m, tx, ty the
+ * unit tangent) and railSegment (the rail check's segment geometry). The boot adds near (trees near the rider).
+ */
+export function createSimState(rider, session, spray) {
+ return {
+  rider, session, spray, gradient: { gx: 0, gy: 0 }, where: { s: 0, d: 0, tx: 0, ty: 1 }, railSegment: newSegment(),
+ };
 }

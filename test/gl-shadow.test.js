@@ -1,14 +1,17 @@
 // @areas view
-// E2: the GPU terrain's soft sun shadows, in Node: the baked ridge and tree shadows, the rider's shadow, the texture
-// budget and the painted shadows the GPU path leaves out. (CI cannot run WebGL: the shader is checked in the preview.)
+// E2: the GPU terrain's soft sun shadows, in Node: the ridge shadows read along the sun through the height rings (the
+// shader's JS mirror, G7b), the trees' shadows cast into the rings' tiles, the rider's shadow, the texture budget
+// and the painted shadows the GPU path leaves out. (CI cannot run WebGL: the shader is checked in the preview.)
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { bakeSunVisibility, castTreeShadows, treeShadowCover, SUN_SHADOW } from '../src/view/gl/sun-shadow.js';
+import { treeShadowCover, SUN_SHADOW } from '../src/view/gl/sun-shadow.js';
 import { riderShadow } from '../src/view/gl/rider-shadow.js';
-import { bakeAux, AUX_CHANNELS } from '../src/view/gl/terrain-bake.js';
+import { castTileTreeShadows, treeIndex, SURFACE_CHANNELS } from '../src/view/gl/tile-bake.js';
+import { sunTerrain, RING_SHADOW, SUN_PASS_FRAGMENT } from '../src/view/gl/tile-textures.js';
 import { sunOnGrid, snowLook, SNOW_FRAGMENT } from '../src/view/gl/snow-material.js';
-import { terrainTextureBytes, shadowBakeScratchBytes } from '../src/view/gl/gl-budget.js';
+import { terrainTextureBytes } from '../src/view/gl/gl-budget.js';
+import { TILE_TEXELS } from '../src/world/height-tiles.js';
 import { createHangaLook } from '../src/view/look/hanga.js';
 import { createMapFrame } from '../src/world/map-frame.js';
 import { paintTrees } from '../src/view/colour-map.js';
@@ -17,24 +20,30 @@ const require = createRequire(import.meta.url);
 const look = createHangaLook(require('../art/gresca-hanga-spec.js'));
 const DEG = Math.PI / 180;
 
-// A flat grid with a triangular ridge (peak height m, 30 m half-width) along the column RIDGE_U, for a sun along +u.
-const NX = 160;
-const NY = 8;
-const RIDGE_U = 80;
+// Flat ground with a rounded ridge (peak height m, 30 m half-width: a cosine, smooth as the terrain's bicubic ridges)
+// along the line u = RIDGE_U, for a sun along +u; the sun visibility (0..255) the shader's march gives each metre of
+// the line v = 0 (sunTerrain, its JS mirror).
+const NX = 240;
+const RIDGE_U = 160;
 const RIDGE_HALF_WIDTH = 30; // m
-function ridgeGrid(height) {
- const h = new Float32Array(NX * NY);
- for (let j = 0; j < NY; j++) {
-  for (let i = 0; i < NX; i++) h[j * NX + i] = Math.max(0, height * (1 - Math.abs(i - RIDGE_U) / RIDGE_HALF_WIDTH));
+const ridgeHeight = (height) => (u) => {
+ const t = Math.min(1, Math.abs(u - RIDGE_U) / RIDGE_HALF_WIDTH);
+ return height * 0.5 * (1 + Math.cos(Math.PI * t));
+};
+function ridgeRow(height, sun) {
+ const at = ridgeHeight(height);
+ const row = new Uint8Array(NX);
+ for (let u = 0; u < NX; u++) {
+  row[u] = Math.round(sunTerrain((pu) => at(pu), u, 0, at(u), sun, RING_SHADOW.FIRST_TEXELS) * 255);
  }
- return h;
+ return row;
 }
 const sunAlong = (elevationDeg, sign = 1) => [sign * Math.cos(elevationDeg * DEG), 0, Math.sin(elevationDeg * DEG)];
 
-describe('terrain shadow bake', () => {
+describe('terrain shadows read along the sun', () => {
  const sun = sunAlong(20); // the sun is at +u: light travels toward -u, so the shadow falls at u < RIDGE_U
- const vis = bakeSunVisibility(ridgeGrid(20), NX, NY, sun);
- const row = (i) => vis[4 * NX + i];
+ const vis = ridgeRow(20, sun);
+ const row = (i) => vis[i];
 
  it('shades the side of a ridge away from the sun and not the sunny side', () => {
   const shadowLength = 20 / Math.tan(20 * DEG); // about 55 m
@@ -59,26 +68,31 @@ describe('terrain shadow bake', () => {
  });
 
  it('is lit everywhere on flat ground, and with the sun straight overhead', () => {
-  assert.ok(bakeSunVisibility(new Float32Array(NX * NY), NX, NY, sun).every((v) => v === 255));
-  assert.ok(bakeSunVisibility(ridgeGrid(20), NX, NY, [0, 0, 1]).every((v) => v === 255));
+  assert.ok(ridgeRow(0, sun).every((v) => v === 255));
+  assert.ok(ridgeRow(20, [0, 0, 1]).every((v) => v === 255));
  });
 
  it('moves the shadow to the other side when the sun does', () => {
-  const other = bakeSunVisibility(ridgeGrid(20), NX, NY, sunAlong(20, -1));
-  assert.ok(other[4 * NX + RIDGE_U + 20] < 20);
-  assert.equal(other[4 * NX + RIDGE_U - 20], 255);
+  const other = ridgeRow(20, sunAlong(20, -1));
+  assert.ok(other[RIDGE_U + 20] < 20);
+  assert.equal(other[RIDGE_U - 20], 255);
  });
 
  it('makes a longer shadow of a taller ridge and of a lower sun', () => {
   const length = (v) => v.reduce((n, x, k) => n + (x < 128 && k < RIDGE_U ? 1 : 0), 0);
-  const lowSun = bakeSunVisibility(ridgeGrid(20), NX, NY, sunAlong(12));
-  assert.ok(length(lowSun) > length(vis));
-  assert.ok(length(bakeSunVisibility(ridgeGrid(40), NX, NY, sun)) > length(vis));
+  assert.ok(length(ridgeRow(20, sunAlong(12))) > length(vis));
+  assert.ok(length(ridgeRow(40, sun)) > length(vis));
  });
 
  it('blocks more the higher the ridge stands over the sun\'s ray', () => {
-  const rays = [10, 14, 18, 24, 36].map((height) => bakeSunVisibility(ridgeGrid(height), NX, NY, sun)[4 * NX + 60]);
+  const rays = [10, 14, 18, 24, 36].map((height) => ridgeRow(height, sun)[RIDGE_U - 100]);
   for (let n = 1; n < rays.length; n++) assert.ok(rays[n] <= rays[n - 1]);
+  assert.ok(rays[0] > rays[rays.length - 1], 'and does block');
+ });
+
+ it('is what the GPU draws into the sun ring once a tile is up, and what the snow reads from it', () => {
+  assert.match(SUN_PASS_FRAGMENT, /sunTerrain\(uv, tileHeight\(uv, uLevel\), SHADOW_FIRST \* s\)/);
+  assert.match(SNOW_FRAGMENT, /tileSun\(vGrid, uLevel\) \* surface\.g/, 'the ridges\' shadows times the trees\'');
  });
 });
 
@@ -89,20 +103,29 @@ function bearingOf(frame, du, dv) {
 }
 
 describe('tree shadows', () => {
- const size = 120;
- const tree = new Float32Array([60, 60]);
+ const size = TILE_TEXELS;
+ const TREE_AT = 92; // m, the lone tree at grid (92, 92): the middle of the level-0 tile from (60, 60)
+ const ORIGIN = 60;  // m, the tile's first texel
+
+ // The sun visibility (0..255) of the tile around a lone tree, cast as tile-bake.js does.
+ function castLone(sun) {
+  const frame = createMapFrame();
+  const index = treeIndex([frame.toWorld(TREE_AT, TREE_AT, {})], frame, 256, 256);
+  const vis = new Float32Array(size * size).fill(1);
+  castTileTreeShadows(vis, index, sun, ORIGIN, ORIGIN, 1);
+  return Uint8Array.from(vis, (x) => Math.round(x * 255));
+ }
 
  // The centroid direction (grid u, v) of the sun taken away around a lone tree.
  function shadowDirection(sun) {
-  const vis = new Uint8Array(size * size).fill(255);
-  castTreeShadows(vis, size, size, tree, sun);
+  const vis = castLone(sun);
   let su = 0;
   let sv = 0;
   for (let v = 0; v < size; v++) {
    for (let u = 0; u < size; u++) {
     const taken = 255 - vis[v * size + u];
-    su += taken * (u + 0.5 - 60);
-    sv += taken * (v + 0.5 - 60);
+    su += taken * (ORIGIN + u - TREE_AT);
+    sv += taken * (ORIGIN + v - TREE_AT);
    }
   }
   return [su, sv];
@@ -121,8 +144,7 @@ describe('tree shadows', () => {
 
  it('is soft, tapered, at most as long as allowed, and never sunnier than before', () => {
   const sun = sunOnGrid(look.sky, createMapFrame());
-  const vis = new Uint8Array(size * size).fill(255);
-  castTreeShadows(vis, size, size, tree, sun);
+  const vis = castLone(sun);
   assert.ok(vis.every((v) => v >= 255 * (1 - SUN_SHADOW.TREE_STRENGTH) - 1));
   const mids = vis.filter((v) => v > 130 && v < 250).length;
   assert.ok(mids > 20, 'soft edges');
@@ -181,26 +203,12 @@ describe('the snow shader', () => {
 });
 
 describe('shadow texture memory and the GPU path', () => {
- it('costs no texture: the sun visibility is the aux texture\'s alpha', () => {
-  assert.deepEqual(AUX_CHANNELS, ['relief', 'groomed', 'track', 'sunVisibility']);
-  assert.equal(AUX_CHANNELS.length, 4);
-  const nx = 1000;
-  const ny = 2450;
-  const before = 38 * 1048576; // E1: about 38 MiB for the procedural map
-  const bytes = terrainTextureBytes(nx, ny);
-  assert.ok(Math.abs(bytes.gpuBytes - before) < 1.5 * 1048576, 'gpu ' + bytes.gpuBytes);
-  assert.equal(shadowBakeScratchBytes(nx, ny), nx * ny, 'the bake\'s scratch is one byte a texel, dropped at boot');
- });
-
- it('writes the visibility into aux alpha (255 without one) and keeps the other channels', () => {
-  const frame = createMapFrame();
-  const terrain = { groomed: () => 0.5 };
-  const relief = new Float32Array(4);
-  const plain = bakeAux(relief, terrain, frame, 2, 2);
-  const shaded = bakeAux(relief, terrain, frame, 2, 2, Uint8Array.from([0, 64, 128, 255]));
-  assert.deepEqual([3, 7, 11, 15].map((o) => plain[o]), [255, 255, 255, 255]);
-  assert.deepEqual([3, 7, 11, 15].map((o) => shaded[o]), [0, 64, 128, 255]);
-  assert.deepEqual(Array.from(shaded.filter((_, o) => o % 4 !== 3)), Array.from(plain.filter((_, o) => o % 4 !== 3)));
+ it('costs no texture for the ridges (read along the sun) and one byte of the surface for the trees', () => {
+  assert.deepEqual(SURFACE_CHANNELS, ['groomed', 'treeVisibility', 'powder', 'spare']);
+  const before = 38 * 1048576; // E1: about 38 MiB for the procedural map, with its slope and aux textures
+  const bytes = terrainTextureBytes(256, 1000, 2450);
+  assert.ok(bytes.gpuBytes < before / 3, 'gpu ' + bytes.gpuBytes);
+  assert.doesNotMatch(SNOW_FRAGMENT, /uAux|uSlope/, 'no aux or slope texture');
  });
 
  it('takes the shadow colour from the Look', () => {

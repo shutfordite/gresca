@@ -24,6 +24,8 @@ const RUN_ROOTS = new Set(['HANGA', 'RiderAnim', 'localStorage', 'Math', 'global
 const PURE = new RegExp('^src/(core|world|sim)/|^src/input/input\\.js$|^src/view/look/(look|hanga)\\.js$' +
   '|^src/view/gl/(gl-projection|terrain-mesh|terrain-bake|detail-texture|snow-material|sky-material)\\.js$' +
   '|^src/view/gl/(gl-budget|context-loss|sun-shadow|rider-shadow|tree-mesh|park-mesh|sun-visibility)\\.js$' +
+  // G7b: the rings of tiles, what a tile holds and the shader text that reads them (no GL, no DOM, no game state)
+  '|^src/view/gl/(tile-bake|tile-rings|tile-textures)\\.js$' +
   '|^src/view/colour-map\\.js$' + // E2: paintTrees takes a context and a tree list (pure)
   '|^src/view/fps-meter\\.js$' +
   '|^src/view/paint-window\\.js$|^src/view/piste-poles\\.js$' + // C4b: real maps' paint window and edge poles (pure)

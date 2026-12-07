@@ -5,7 +5,7 @@
 // createTreeMesh(). docs/adr/0008-three-js-gpu-renderer.md.
 import { PROJECT_GLSL, NEAR_M } from './gl-projection.js';
 import { FOG_GLSL, snowLook, sunOnGrid } from './snow-material.js';
-import { SUN_VISIBILITY_GLSL, SUN_LIGHT_GLSL } from './sun-visibility.js';
+import { SUN_VISIBILITY_GLSL, SUN_LIGHT_GLSL, sunVisibilityUniforms } from './sun-visibility.js';
 import { sunAzimuthDeg } from '../sky.js';
 
 const DEG = Math.PI / 180;
@@ -311,8 +311,8 @@ export function createTreeMesh(THREE, glScene, shared, treeArr, terrain, look, f
   uniforms: {
    uCam: shared.uCam, uDir: shared.uDir, uScreen: shared.uScreen, uClip: shared.uClip,
    uFar: shared.uFar, uFogLut: shared.uFogLut, uFog: shared.uFog,
-   uAux: shared.uAux, uMapSize: shared.uMapSize, uGridOrigin: shared.uGridOrigin, uGridU: shared.uGridU,
-   uGridV: shared.uGridV, uObjSun: shared.uObjSun, uObjSunLight: shared.uObjSunLight,
+   ...sunVisibilityUniforms(shared),
+   uObjSun: shared.uObjSun, uObjSunLight: shared.uObjSunLight,
    uSunSample: { value: TREE_MESH.SUN_SAMPLE_M },
    uFade: { value: new THREE.Vector2(TREE_FAR_M - TREE_MESH.FADE_M, TREE_FAR_M) },
    uCrown: { value: new THREE.Vector3(L.crown[0], L.crown[1], L.crown[2]) },

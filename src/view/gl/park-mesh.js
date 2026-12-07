@@ -1,15 +1,19 @@
-// The terrain park on the GPU (E3b): kicker ramps with their lip bars, flags with poles, rails and boxes with posts, as
+// The terrain park on the GPU (E3b, K4): kicker ramps with their lip bars, flags with poles, the play mountain's jump
+// decals (park-jump-mesh.js) and shaped rails and boxes (park-rail-mesh.js), as
 // one static mesh built once from the Course and the Terrain (positions in world m, sitting on the snow), lit by the
 // Look's sun and the baked sun visibility (sun-visibility.js) and fogged by its fog. Each frame only the features in
 // view have their triangles copied into the index buffer (no allocation). Pure parts (geometry, culling, colours,
 // memory) are tested in Node; the GL part is createParkMesh(). docs/adr/0008-three-js-gpu-renderer.md.
 import { PROJECT_GLSL, NEAR_M } from './gl-projection.js';
 import { FOG_GLSL } from './snow-material.js';
-import { SUN_VISIBILITY_GLSL, SUN_LIGHT_GLSL } from './sun-visibility.js';
+import { SUN_VISIBILITY_GLSL, SUN_LIGHT_GLSL, sunVisibilityUniforms } from './sun-visibility.js';
 import { hexRgb } from '../look/look.js';
 import { KICKER_FLAG_D, RAMP_FLAG_BACK_M, KICKER_RAMP_M, RAIL_FLAG_D } from '../sprites.js';
 import { treeLook } from './tree-mesh.js';
-import { PISTE_POLE } from '../piste-poles.js';
+import { addJump, jumpLook } from './park-jump-mesh.js';
+import { addParkRail, railLook } from './park-rail-mesh.js';
+import { newBuild, pushVertex, sub, cross, unit, addBeam, groundNormal, beginFeature, endFeature }
+ from './mesh-build.js';
 
 // The sprites' flag and ramp placement, which the mesh keeps (tests read them from here).
 export { KICKER_FLAG_D, KICKER_RAMP_M };
@@ -41,83 +45,15 @@ export const PARK = Object.freeze({
  KICKER_FLAG_HEIGHT_M: 2.4, // m, a small kicker's poles (the sprites' heights)
  BIG_KICKER_FLAG_HEIGHT_M: 3.2,
  RAIL_FLAG_HEIGHT_M: 1.8,
- GRADIENT_STEP_M: 0.5,    // m, the step the ground's normal is measured over
 });
 
 /** Kinds of feature in the table, as the number stored in it. */
-export const FEATURE_KIND = Object.freeze({ KICKER: 0, RAIL: 1, FLAG: 2, PISTE_POLE: 3 });
+export const FEATURE_KIND = Object.freeze({ KICKER: 0, RAIL: 1, FLAG: 2, PISTE_POLE: 3, JUMP: 4 });
 /** Numbers per feature in the table: x, y (m, world), radius (m), first index, index count, kind. */
 export const FEATURE_STRIDE = 6;
 
 const JUMP_FLAG_MARGIN_M = 2; // m, a jump's lip flags stand this far outside its takeoff width
 const CULL_MARGIN_M = 2; // m, extra radius a feature is kept in view for (the pennants stream past their pole)
-
-// Growing lists of the mesh being built (boot only).
-function newBuild() {
- return { positions: [], normals: [], colours: [], indices: [], features: [] };
-}
-
-function pushVertex(g, p, n, c) {
- g.positions.push(p[0], p[1], p[2]);
- g.normals.push(n[0], n[1], n[2]);
- g.colours.push(c[0], c[1], c[2]);
- return g.positions.length / 3 - 1;
-}
-
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = (a) => {
- const l = Math.hypot(a[0], a[1], a[2]) || 1;
- return [a[0] / l, a[1] / l, a[2] / l];
-};
-
-// A flat quad of corners a, b, c, d (in order around it) facing n (unit): wound counter-clockwise seen from n's side.
-function addQuad(g, a, b, c, d, n, col) {
- const facing = dot(cross(sub(b, a), sub(c, a)), n) >= 0;
- const o = facing ? [a, b, c, d] : [a, d, c, b];
- const v = o.map((p) => pushVertex(g, p, n, col));
- g.indices.push(v[0], v[1], v[2], v[0], v[2], v[3]);
-}
-
-// A beam from a to b (m, [x, y, z]) of half width hw (across, horizontal) and half height ht, flat-shaded, with every
-// face but the underside. side: the horizontal direction across the beam (default: from the beam's own direction).
-function addBeam(g, a, b, hw, ht, col, side = null) {
- const dir = unit(sub(b, a));
- const across = side ?? (Math.hypot(dir[0], dir[1]) > 1e-6 ? unit(cross(dir, [0, 0, 1])) : [1, 0, 0]);
- const up = unit(cross(across, dir));
- const corner = (p, sa, su) => [p[0] + across[0] * hw * sa + up[0] * ht * su, p[1] + across[1] * hw * sa +
-  up[1] * ht * su, p[2] + across[2] * hw * sa + up[2] * ht * su];
- const a00 = corner(a, -1, -1);
- const a10 = corner(a, 1, -1);
- const a11 = corner(a, 1, 1);
- const a01 = corner(a, -1, 1);
- const b00 = corner(b, -1, -1);
- const b10 = corner(b, 1, -1);
- const b11 = corner(b, 1, 1);
- const b01 = corner(b, -1, 1);
- addQuad(g, a01, a11, b11, b01, up, col);
- addQuad(g, a10, a11, b11, b10, across, col);
- addQuad(g, a00, a01, b01, b00, across.map((x) => -x), col);
- addQuad(g, a00, a10, a11, a01, dir.map((x) => -x), col);
- addQuad(g, b00, b10, b11, b01, dir, col);
-}
-
-// The ground's unit normal at (x, y) (m) from the terrain's height.
-function groundNormal(terrain, x, y) {
- const e = PARK.GRADIENT_STEP_M;
- const gx = (terrain.height(x + e, y) - terrain.height(x - e, y)) / (2 * e);
- const gy = (terrain.height(x, y + e) - terrain.height(x, y - e)) / (2 * e);
- return unit([-gx, -gy, 1]);
-}
-
-// Opens a feature: returns where its triangles start, to close with endFeature().
-const beginFeature = (g) => g.indices.length;
-
-// Closes a feature: its centre (x, y m), radius (m) and kind, with the index range it added.
-function endFeature(g, start, x, y, radius, kind) {
- g.features.push(x, y, radius, start, g.indices.length - start, kind);
-}
 
 // A point of the course at (s, d) lying on the snow, lifted by rise m: [x, y, z].
 function onSnow(course, terrain, s, d, rise, scratch) {
@@ -214,53 +150,6 @@ function addRail(g, terrain, r, colours) {
   FEATURE_KIND.RAIL);
 }
 
-// One features rail or box (ADR 0012): bar pieces along its world points (z the top, absolute), with posts down to the
-// snow every RAIL_POST_EVERY_M. Plain until K4 gives the park its look.
-function addFeatureRail(g, terrain, r, colours) {
- const P = PARK;
- const start = beginFeature(g);
- const isBox = r.profile === 'box';
- const hw = isBox ? Math.max(P.BOX_HALF_WIDTH_M, r.width / 2) : Math.max(P.RAIL_HALF_WIDTH_M, r.width / 2);
- const ht = isBox ? P.BOX_HALF_HEIGHT_M : P.RAIL_HALF_HEIGHT_M;
- const postHalf = isBox ? P.BOX_POST_HALF_M : P.RAIL_POST_HALF_M;
- const barColour = isBox ? colours.box : colours.rail;
- let prev = null;
- let walked = 0; // m along the line
- let nextPost = 0;
- let minX = Infinity;
- let maxX = -Infinity;
- let minY = Infinity;
- let maxY = -Infinity;
- const w = r.world;
- for (let i = 0; i + 1 < w.length; i++) {
-  const a = w[i];
-  const b = w[i + 1];
-  const length = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
-  const pieces = Math.max(1, Math.ceil(length / P.RAIL_SEGMENT_M));
-  for (let k = (i === 0 ? 0 : 1); k <= pieces; k++) {
-   const f = k / pieces;
-   const x = a.x + (b.x - a.x) * f;
-   const y = a.y + (b.y - a.y) * f;
-   const top = [x, y, a.z + (b.z - a.z) * f - ht];
-   const at = walked + length * f;
-   if (prev !== null) addBeam(g, prev, top, hw, ht, barColour);
-   if (at >= nextPost) {
-    addBeam(g, [x, y, Math.min(terrain.height(x, y), top[2]) - 0.1], [x, y, top[2] - ht], postHalf, postHalf,
-     colours.pole, [1, 0, 0]);
-    nextPost = at + P.RAIL_POST_EVERY_M;
-   }
-   prev = top;
-   minX = Math.min(minX, x);
-   maxX = Math.max(maxX, x);
-   minY = Math.min(minY, y);
-   maxY = Math.max(maxY, y);
-  }
-  walked += length;
- }
- endFeature(g, start, (minX + maxX) / 2, (minY + maxY) / 2,
-  Math.hypot(maxX - minX, maxY - minY) / 2 + hw + CULL_MARGIN_M, FEATURE_KIND.RAIL);
-}
-
 /**
  * Where the course's flags stand, as the sprites draw them (sprites.js drawFlags): a pole each side of every kicker's
  * lip, two more up the ramp of a big one, and one at the start of each rail or box. Returns [{x, y (m, world), height
@@ -320,15 +209,14 @@ export function flagPlacements(course, frame) {
 
 // One of the piste's edge poles (view/piste-poles.js): a thin square stick in the run's colour, the right-hand ones
 // with an orange top.
-function addPistePole(g, terrain, p, colours) {
- const P = PISTE_POLE;
+function addPistePole(g, terrain, p, colours, P) {
  const start = beginFeature(g);
  const ground = terrain.height(p.x, p.y);
- const band = p.right ? P.TOP_M : 0;
- const split = [p.x, p.y, ground + P.HEIGHT_M - band];
- addBeam(g, [p.x, p.y, ground - 0.1], split, P.HALF_M, P.HALF_M, colours[p.tone], [1, 0, 0]);
+ const band = p.right ? P.topM : 0;
+ const split = [p.x, p.y, ground + P.heightM - band];
+ addBeam(g, [p.x, p.y, ground - 0.1], split, P.halfWidthM, P.halfWidthM, colours[p.tone], [1, 0, 0]);
  if (p.right) {
-  addBeam(g, split, [p.x, p.y, ground + P.HEIGHT_M], P.HALF_M, P.HALF_M, colours.rightTop, [1, 0, 0]);
+  addBeam(g, split, [p.x, p.y, ground + P.heightM], P.halfWidthM, P.halfWidthM, colours.rightTop, [1, 0, 0]);
  }
  endFeature(g, start, p.x, p.y, CULL_MARGIN_M, FEATURE_KIND.PISTE_POLE);
 }
@@ -386,11 +274,14 @@ export function buildParkMesh(course, terrain, look, frame, poles = []) {
  const colours = parkLook(look);
  for (const k of course.kickers) addKicker(g, course, terrain, k, colours);
  for (const r of course.rails) addRail(g, terrain, r, colours);
- for (const r of course.features.rails) addFeatureRail(g, terrain, r, colours);
+ const jumps = jumpLook(look);
+ for (const j of course.features.jumps) addJump(g, terrain, j, look, jumps, FEATURE_KIND.JUMP);
+ const rails = railLook(look);
+ for (const r of course.features.rails) addParkRail(g, terrain, r, look, rails, FEATURE_KIND.RAIL);
  const flags = flagPlacements(course, frame);
  for (const f of flags) addFlag(g, terrain, f, colours);
  const poleColours = pistePoleLook(look);
- for (const p of poles) addPistePole(g, terrain, p, poleColours);
+ for (const p of poles) addPistePole(g, terrain, p, poleColours, look.park.pistePole);
  return {
   positions: Float32Array.from(g.positions),
   normals: Float32Array.from(g.normals),
@@ -399,6 +290,7 @@ export function buildParkMesh(course, terrain, look, frame, poles = []) {
   features: Float32Array.from(g.features),
   counts: { kickers: course.kickers.length, rails: course.rails.length, flags: flags.length },
   featureRails: course.features.rails.length, // the play mountain's rails and boxes (course.features)
+  featureJumps: course.features.jumps.length, // and its jumps
   poles: poles.length, // the piste's edge poles (real maps)
  };
 }
@@ -503,8 +395,8 @@ export function createParkMesh(THREE, glScene, shared, course, terrain, look, fr
   uniforms: {
    uCam: shared.uCam, uDir: shared.uDir, uScreen: shared.uScreen, uClip: shared.uClip,
    uFar: shared.uFar, uFogLut: shared.uFogLut, uFog: shared.uFog,
-   uAux: shared.uAux, uMapSize: shared.uMapSize, uGridOrigin: shared.uGridOrigin, uGridU: shared.uGridU,
-   uGridV: shared.uGridV, uObjSun: shared.uObjSun, uObjSunLight: shared.uObjSunLight,
+   ...sunVisibilityUniforms(shared),
+   uObjSun: shared.uObjSun, uObjSunLight: shared.uObjSunLight,
    uAmbient: { value: new THREE.Vector3(L.ambient[0], L.ambient[1], L.ambient[2]) },
   },
   side: THREE.FrontSide,

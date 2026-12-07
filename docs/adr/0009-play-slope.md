@@ -12,6 +12,7 @@ about 40 physics tests, the golden trace and the digests depend on its numbers.
   `?map=`: the browser opens on `'play'`, `?map=test` (or a `?scene=`, which is authored on the test slope) builds the test slope.
   Tools that open `index.html` pin `?map=test`.
 - A kicker may carry `launchGain` (dimensionless, replaces the big-kicker gain in `sim/jump.js`); only the play mountain sets it.
+  (Superseded: K2 launches from the snow's shape, and C4c, Round 2, removed `launchGain`.)
 - Both maps share the 1000 x 2450 m grid (the colour-map canvas and the GPU texture budget stay as they are) and the
   procedural sky and sun (`MAP_ID`).
 

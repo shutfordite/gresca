@@ -42,6 +42,10 @@ export const SCENES = Object.freeze({
   'High air off a big kicker, at the top. Flips do not exist yet (S2, F3): this is where one would start.'),
  'grind': scene('board', { rail: 0, t: 0.3 }, 12, 0, [step({}, 0.3)],
   'Sliding a rail.'),
+ 'grind-boardslide': scene('board', { rail: 0, t: 0.3 }, 12, Math.PI / 2, [step({}, 0.3)],
+  'Sliding a rail across it, from its left side: a boardslide (skis: the same, skis across the rail).'),
+ 'grind-lipslide': scene('board', { rail: 0, t: 0.3 }, 12, -Math.PI / 2, [step({}, 0.3)],
+  'Sliding a rail across it, from its right side: a lipslide (skis: the same, skis across the rail).'),
 });
 
 function step(input, seconds, untilZ, atPeak = false) {

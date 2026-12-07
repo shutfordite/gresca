@@ -75,6 +75,7 @@ One row per round, added by the QA agent on the round branch.
 |---|---|---|---|---|---|---|---|
 | baseline | 27 Nov 2026 | 1036 | 116.6 s | 96.9% | 94.4% | 96.6% | — |
 | 1 | 28 Nov 2026 | 1151 | 98.6 s (main 92.6 s on the same machine: +6.4%) | 97.2% | 94.8% | 97.1% | PASS WITH NOTES |
+| 2 | 7 Dec 2026 | 1218 | 112.4 s (main 108.4 s on the same quiet machine, two runs each: +3.7%) | 96.8% | 94.8% | 96.9% | BLOCK (K4 code-map row) |
 
 Baseline notes: the slowest files are `scenes` (13.8 s), `camera-follows-mode` (12.3 s), `air-controls` (8.9 s),
 `camera` (7.9 s) and `tap-rider` (7.2 s); the slowest test is the look-back check in every camera mode (5.2 s). The
@@ -84,3 +85,11 @@ least covered `src/` files are `view/gl/gl-renderer.js` (GPU only, exempt), `vie
 Round 1 notes: over the 5% line, paid by round 2's test-health package (`camera-follows-mode`: one game for all
 modes, about 4 s). New slow tests: `park-play` ride (1.2 s) and jib (1.0 s), `real-map` sun (1.0 s), each with its
 reason. No `src/` folder fell; `src/world/park/` arrives at 99%.
+
+Round 2 notes: back under the 5% line. Test-health paid round 1: `camera-follows-mode` 11.9 s to 8.4 s and
+`real-map` 2.8 s to 2.0 s (each file alone, its branch against main's `src/`); G7b's new `real-map` test puts that
+file back at 3.5 s. `scenes` grew 12 s to 13.6 s (two K5 scenes). Lines fell 0.4 points: G7b's GPU-only
+`view/gl/tile-textures.js` (57%, covered by `smoke:gl`). Branches fell in `src/ui/` (97% to 94%: K6's fallbacks in
+`trick-names.js` and `hud.js`) and `src/view/look/` (93% to 90%: K4's `checkPark` with a missing or partial
+`park`). Rotated runs pass; no flaky test in four runs.
+

@@ -18,12 +18,28 @@
  * @property {{rgb: readonly number[], amount: (dM: number, farM: number) => number}} fog  fog colour (0..255) and how
  *  much fog (0..1) at dM m from the camera when the render ends at farM m
  * @property {LookSprites} sprites  colours of the billboards drawn on the 3D view
+ * @property {LookPark} park  the park's look (spec v1.6): jump snow, dye lines, rail and box parts, piste pole sizes
  * @property {{lookAheadM: number, riderMarginDeg: number,
  *  partialPitchDeg: (levelDeg: number, fullDeg: number) => number}} camera  framing: the slope-follow aim point (m
  *  ahead of the rider), the rider's margin inside the bottom of the frame (deg), and the partly followed pitch (deg,
  *  negative looks down) between the level-ground and full-slope pitches
  * @property {Readonly<Record<string, string>>} ui  CSS custom properties ('--name': value) for styles/*.css
  * @property {LookRider} rider  the rider: what S3 hands S4
+ */
+
+/**
+ * @typedef {object} LookPark
+ * @property {Record<'takeoff' | 'table' | 'landing' | 'sidewall', {lit: string, mid: string, shade: string}>} jumps
+ *  the snow surfaces of a jump: a lit / mid / shade colour each (CSS colours)
+ * @property {Record<'lip' | 'knuckle', {colour: string, shade: string, halo: string, haloWidthM: number,
+ *  widthByClassM: Record<'S' | 'M' | 'L' | 'XL', number>}>} dye  the dyed lines: colour, its shade, the paper halo
+ *  and its width (m), and the line's width (m) by jump class (S is XS and S, XL is the mega ramp)
+ * @property {object} rail  tube {colour, shade, highlight, diameterM {min, standard, max}, tape {colour, bandLengthM}},
+ *  legs {colour, shade, everyM, diameterM, footPlateM}, base {colour, shade, widthM, heightM, buriedM}; lengths in m
+ * @property {object} box  widthM {min, standard, max}, top {colour, edge, thicknessM, edgeWidthM}, side {colour,
+ *  shade, end, insetM}, legs {colour, shade, everyM, widthM}, base {colour, shade, widthM, heightM, buriedM}; m
+ * @property {{heightM: number, topM: number, halfWidthM: number}} pistePole  a piste pole's size, m (its colours
+ *  are sprites.pistePole)
  */
 
 /**
@@ -136,6 +152,41 @@ function checkSprites(look) {
   'must be 0..1');
 }
 
+const JUMP_SURFACES = Object.freeze(['takeoff', 'table', 'landing', 'sidewall']);
+
+function checkPark(look) {
+ const park = look.park || {};
+ for (const surface of JUMP_SURFACES) {
+  for (const tone of ['lit', 'mid', 'shade']) {
+   check(isColour((park.jumps || {})[surface]?.[tone]), 'park.jumps.' + surface + '.' + tone, 'is not a colour');
+  }
+ }
+ for (const line of ['lip', 'knuckle']) {
+  const dye = (park.dye || {})[line] || {};
+  for (const key of ['colour', 'shade', 'halo']) {
+   check(isColour(dye[key]), 'park.dye.' + line + '.' + key, 'is not a colour');
+  }
+  for (const size of ['S', 'M', 'L', 'XL']) {
+   check(isNum(dye.widthByClassM?.[size]) && dye.widthByClassM[size] > 0, 'park.dye.' + line + '.widthByClassM.' + size,
+    'must be > 0');
+  }
+ }
+ const tube = park.rail?.tube || {};
+ for (const key of ['colour', 'shade', 'highlight']) {
+  check(isColour(tube[key]), 'park.rail.tube.' + key, 'is not a colour');
+ }
+ check(isColour(tube.tape?.colour), 'park.rail.tube.tape.colour', 'is not a colour');
+ check(isNum(tube.diameterM?.standard) && tube.diameterM.standard > 0, 'park.rail.tube.diameterM', 'must be > 0');
+ for (const part of [park.rail?.legs, park.rail?.base, park.box?.legs, park.box?.base]) {
+  check(isColour(part?.colour) && isColour(part?.shade), 'park rail and box legs and bases', 'need colour and shade');
+ }
+ const box = park.box || {};
+ check(isColour(box.top?.colour) && isColour(box.top?.edge), 'park.box.top', 'needs colour and edge');
+ check(isColour(box.side?.colour) && isColour(box.side?.shade) && isColour(box.side?.end), 'park.box.side',
+  'needs colour, shade and end');
+ check(isNum(park.pistePole?.heightM) && isNum(park.pistePole?.topM), 'park.pistePole', 'needs heightM and topM');
+}
+
 function checkCameraUiRider(look) {
  const cam = look.camera || {};
  check(isNum(cam.lookAheadM) && isNum(cam.riderMarginDeg), 'camera', 'needs lookAheadM and riderMarginDeg');
@@ -162,6 +213,7 @@ export function validateLook(look) {
  checkColours(look);
  checkSkyAndFog(look);
  checkSprites(look);
+ checkPark(look);
  checkCameraUiRider(look);
  return look;
 }

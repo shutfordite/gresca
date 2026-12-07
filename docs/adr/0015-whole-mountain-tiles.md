@@ -1,6 +1,6 @@
 # ADR 0015: the whole mountain as height tiles at a few levels of detail
 
-Date: 27 Nov 2026. Status: proposed (G7a).
+Date: 27 Nov 2026. Status: accepted (G7b, 7 Dec 2026), with the amendments in "G7b: what was built".
 
 ## Context
 A real map is cut to a 1000 × 2450 m window (`view/paint-window.js`), because the GPU terrain holds every texture at
@@ -60,19 +60,68 @@ The tile memory does not grow with the map: a 20 × 20 km map costs the same GPU
 terrain file's own heights grow, 4 B a sample, capped by ADR 0006's 2048 × 2048). `test/height-tiles.test.js` checks
 the computed figure for a synthetic 7 × 7 km map against the heights' 2 MiB share of this budget.
 
-## Assumption on G4 (owner decision pending)
-G4 is assumed to make the CPU raycaster a **frozen fallback**: it keeps today's 1000 × 2450 m window and colour map,
+## G4 (owner, 6 Dec: ADR 0014 accepted)
+G4 makes the CPU raycaster a **frozen fallback**: it keeps today's 1000 × 2450 m window and colour map,
 built only when it draws (no WebGL2, `?renderer=cpu`, or a lost context), and gets no whole mountain. G7b moves the
-window's code under the CPU path; the GPU path never builds it. If the owner chooses otherwise:
+window's code under the CPU path; the GPU path never builds it. The alternatives the owner turned down:
 - **No CPU renderer at all:** the window and colour map go entirely; a lost context shows the last frame until the
   context returns; the Node suite keeps riding the sim and the view's pure parts, and loses the CPU picture checks.
 - **A CPU renderer kept equal:** it would need the colour map tiled the same way (1 m colour over 7 × 7 km is 196 MB),
   which is a new ADR and its own package, not G7.
+
+## G7b: what was built (amends the decision where it differs)
+- **Rings** as decided: tiles of 64 texels, 4 x 4 a level, toroidal slots, levels 1 to 16 m, built at run time from
+  `terrain.height()` (`view/gl/tile-rings.js`, `tile-bake.js`, `tile-textures.js`). Uploads go through three.js's
+  `copyTextureToTexture` (`texSubImage3D`) from one scratch tile; the textures are allocated with no image data.
+- **Slopes and relief in the vertex shader**, from the heights at the level's spacing (central differences; relief
+  against a cross of four heights 6 m out, none on levels coarser than 4 m). No slope, aux or piste texture remains.
+- **The other per-texel data (the open question):**
+  | Data | Ring | Levels | Spacing of its samples |
+  |---|---|---|---|
+  | Heights | R32F array | 0 to 4 | the level's (1 to 16 m) |
+  | Groomed, the trees' shadows, loose snow | RGBA8 array | 0 to 3 | groomed: 4 m on levels 0 and 1, then 2 texels (8, 16 m); trees: every texel (shadows widened and fainter where a texel is wider than a shadow); loose snow: 4 texels, linear between |
+  | The piste's across coordinate (corduroy) | R16F | 0 | 4 m, linear (the ribs fade by 45 m, inside level 0) |
+  | The terrain's cast shadows | R8 array (a render target) | 0 to 3 | every texel, drawn on the GPU |
+  Level 4 holds heights only: the clipmap draws levels 0 to 3 (the view ends at 440 m); level 4 is read by the
+  shadows of far ridges. The loose snow is stored before grooming packs it and multiplied by (1 - groomed) in the
+  shader, which is the terrain's `powder()` exactly while the terrain uses `world/snow.js`'s model (every map does).
+  Groomed and the across coordinate are asked of the course only near it (a 32 m mask walked along the run): far
+  from the run `course.project` searches outward and costs about 70 us a point on El Tarter.
+- **Terrain shadows (amended):** not baked by a sweep over a map-sized grid, and not marched per vertex per frame
+  (that cost 23 ms a frame in software WebGL): when a tile is up, one quad per tile draws its sun visibility into the
+  R8 ring, each texel reading 12 heights along the sun's ray out to 800 m through the finest ring that holds each
+  point, plus 3 more either side of the steepest (a crest lies between two samples), against the sun's soft disc.
+  The snow, the trees and the park read that ring times the trees' shadows. The pass runs after the frame's uploads,
+  so every point it reads is in a tile the camera keeps (below).
+- **Which tiles, when:** the shader reads a level only within 80 of its texels of the camera (`RING_SAFE_TEXELS`;
+  the ring always holds 96), so a ring may lag the camera by 16 texels. Tiles inside that box are baked whole at
+  once (the boot, a new run, a teleport); the others are baked in phases of about 1 ms in Node (13 for a surface
+  tile: heights in four, groomed in two, the loose snow in four, the trees in two, packing; 4 for level 4), 2 phases
+  a frame, 4 when the next tile is within 8 of its texels of being needed. **A ring move** (a level-0 column, 4
+  tiles) costs about 40 ms in Node whole, so it is always spread. Riding El Tarter's Àliga top to bottom at 30 m/s
+  costs 0.3 to 0.5 ms a frame on average in Node; the slow frames left are the corridor's detail tiles being built
+  under `terrain.height()` (S5's, lazily) and garbage collection. The boot bakes about 60 tiles: 0.5 s in Node.
+- **The mesh past the map's edge:** heights are read clamped to the map (the edge's height continues), fragments
+  past the edge are discarded, and the sky shows there, as before. A camera off the map still reads the nearest
+  rings, clipped to the map.
+- **A lost context:** the rings keep no CPU copy; when the context comes back the rings are emptied and baked again
+  (`guardContext`'s `onRestore`). Meanwhile the CPU fallback draws the paint window (ADR 0014): on a real map in
+  GPU mode the window and its colour map are not built at boot and are painted the first time the CPU raycaster
+  draws (about 50 MB, once), then kept. The minimap of a real map in GPU mode is painted from the terrain (one
+  sample a minimap pixel over the run's window), not from the colour map.
+- **The grid is the map's own frame** (`world.frame`), not the paint window's: the GPU's sun on El Tarter is now the
+  true 110 deg; the window's frame (turned 194 deg to the run) had turned it with the window.
+- **Measured** (headless Chrome, software WebGL, 410 x 590 px, a camera riding the course 0.5 m a frame): GPU
+  textures and buffers on El Tarter 3.7 MB (budget 16 MiB; heights 1.25 MiB), CPU held 1.5 MB (scratch, the near
+  mask, the trees' index, the detail texture, the tree and park buffers); the play mountain 13 MB on the GPU (the
+  colour map's paint texture is 9.8 MB of it until G5). Boot to the menu on El Tarter 13.8 s -> 1.2 s. Median frame
+  34.1 ms against 29.3 ms on the play mountain and 45.8 against 41.2 on El Tarter: software WebGL's texture arrays
+  and the vertex shader's extra height reads; an iPad's GPU is the judge.
 
 ## Consequences
 - G7b: the texture array, ring updates on tile crossings, slopes in the shader, `paint-window.js` removed from the
   GPU path, `gl-budget.js` computing from the rings, and a real-map `gl-smoke` scene (ROADMAP G7, "done when").
 - A ring move costs up to 4 tiles per level (16,384 `height()` calls, about 2.5 ms in Node, at level 0); spread
   over frames if the iPad shows a hitch, or in G8's worker. A lost context's re-bake is the 50 ms above.
-- Until G7b samples it, `height-tiles.js` is a pending root in `test/page.test.js` (not reached from `main.js`).
+- `height-tiles.js` is reached from `main.js` through the GPU terrain (no longer a pending root of `test/page.test.js`).
 - The CPU fallback still draws only the window; riding off it in CPU mode shows the horizon, as now.

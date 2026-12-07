@@ -11,7 +11,7 @@ import { createRng } from '../src/core/rng.js';
 import { NO_TREES } from '../src/world/build.js';
 import { Terrain } from '../src/world/terrain.js';
 import { polylineCourseFromWorld } from '../src/world/polyline-course.js';
-import { createRider, createSession } from '../src/sim/state.js';
+import { createRider, createSession, createSimState } from '../src/sim/state.js';
 import { step } from '../src/sim/step.js';
 import { createSpray } from '../src/sim/particles.js';
 import { LANDING } from '../src/sim/tuning.js';
@@ -37,7 +37,7 @@ function ride(w, y0, speed, seconds, each = () => {}) {
  Object.assign(rider, { x: X, y: y0, heading: Math.PI / 2, vy: speed });
  const session = createSession();
  session.phase = 'run';
- const state = { rider, session, spray: createSpray(createRng(1)), gradient: { gx: 0, gy: 0 } };
+ const state = createSimState(rider, session, createSpray(createRng(1)));
  const events = [];
  let takeoffY = null;
  for (let i = 0; i < Math.round(seconds / SIM_DT); i++) {
@@ -138,5 +138,31 @@ describe('K2 flight over the snow', () => {
   assert.ok(landing(fast), 'and lands');
   const slow = ride(w, 10, 10, 2.5);
   assert.equal(slow.takeoffY, null, 'a slow rider stays on the snow');
+ });
+
+ // Landing loss (LANDING.SOFT_LOSS, HARD_LOSS, MAX_LOSS): off the deck onto a flat floor `drop` m down, the fraction
+ // of the horizontal speed the touchdown takes, and the impact (m/s into the snow) that caused it. The air drag over
+ // the one step measured is far below the bounds.
+ const touchdown = (drop) => {
+  let before = 0;
+  let loss = null;
+  const r = ride(world(deckAndDrop(-drop), NY), 8, SPEED, 3, (rider) => {
+   const speed = Math.hypot(rider.vx, rider.vy);
+   if (rider.landings > 0 && loss === null) loss = 1 - speed / before;
+   before = speed;
+  });
+  return { impact: landing(r).speed, loss };
+ };
+
+ it('a soft landing takes a little speed, a hard one more, the hardest at most MAX_LOSS', () => {
+  const soft = touchdown(1.2); // impact about 6 m/s: only SOFT_LOSS
+  assert.ok(soft.impact > 5.5 && soft.impact < 7, `impact ${soft.impact.toFixed(1)} m/s`);
+  assert.ok(soft.loss > 0.015 && soft.loss < 0.035, `soft landing lost ${soft.loss.toFixed(3)} (about 0.03)`);
+  const hard = touchdown(8); // impact about 15 m/s: SOFT_LOSS and HARD_LOSS
+  assert.ok(hard.impact > 14 && hard.impact < 17, `impact ${hard.impact.toFixed(1)} m/s`);
+  assert.ok(hard.loss > 0.15 && hard.loss < 0.21, `hard landing lost ${hard.loss.toFixed(3)} (about 0.18)`);
+  const worst = touchdown(21); // impact just under CRASH_IMPACT: the cap
+  assert.ok(worst.impact > 24 && worst.impact < LANDING.CRASH_IMPACT, `impact ${worst.impact.toFixed(1)} m/s`);
+  assert.ok(worst.loss > 0.33 && worst.loss < 0.37, `capped landing lost ${worst.loss.toFixed(3)} (0.35)`);
  });
 });

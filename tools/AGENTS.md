@@ -14,7 +14,7 @@
 | Test areas from the `// @areas` tag (`npm run test:<area>`) | `test-area.mjs` | `test-area` |
 | Recorded RiderState traces (`node tools/record-trace.mjs` rewrites them) | `record-trace.mjs`, `test/fixtures/traces/`, `test/traces.js` | `traces` |
 | Screenshots of every scene, board and skis, 820x1180 (`npm run shot`; CI `shots` job) | `shot.mjs`, `.github/workflows/test.yml` | none |
-| The GPU smoke test: two scenes on `?renderer=gl` in software WebGL must draw a real frame (`npm run smoke:gl`; CI `gl-smoke` job) | `gl-smoke.mjs`, `gl-smoke-check.mjs` (pure) | `gl-smoke` |
+| The GPU smoke test: two scenes on `?renderer=gl` and El Tarter outside the old paint window (`el-tarter-wide`, G7b) in software WebGL must draw a real frame (`npm run smoke:gl`; CI `gl-smoke` job) | `gl-smoke.mjs`, `gl-smoke-check.mjs` (pure) | `gl-smoke` |
 | Frame time by stage (`npm run bench`, `-- --chrome`, `-- --gl`), the baseline, the CI regression check, pixel digests | `bench/` (`core.mjs`, `baseline.json`, `compare.mjs`, `digest.mjs`) | `bench`, `timer` |
 | The mechanical PR check (asserts, golden hash, ownership, template, code map, STATUS, style, smoke test); round PRs (`Round <n>:`, `.github/round_pr_template.md`) | `review/` (`checks.mjs` pure, `run.mjs`, `smoke.mjs`), `.github/workflows/pr-check.yml` | `review` |
 | QA timing and coverage report (`npm run test:times`, `npm run test:quality`; the standard is `docs/QUALITY.md`) | `qa/test-times.mjs` (a node:test reporter) | `qa-times` |

@@ -21,6 +21,9 @@ describe('spray fill styles', () => {
     const first = g.debug.alphaStyles();
     assert.ok(first > 1, 'a stretch of spray uses several alphas');
     assert.ok(first <= 101, 'one style per hundredth of alpha for the spray colour');
+    g.place({ s: 540 });
+    puffs(); // a second identical stretch: the same alphas again, so no new style
+    assert.equal(g.debug.alphaStyles(), first, 'a second identical stretch of spray adds no style');
     for (let k = 0; k < 6; k++) puffs();
     assert.ok(g.debug.alphaStyles() <= 101, 'the cache is bounded however long the spray runs');
   });

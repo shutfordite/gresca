@@ -29,5 +29,6 @@
 | The course file (ADR 0010; version 2 adds `features`, ADR 0012) and the run behind it | `map-file/course-format.js`, `map-file/course-run.js` | `map-course` |
 | Loading a real map (C4a, ADR 0011): files to a world, progress per chunk (`loadMapSteps`) | `map-loader.js`, `map-trees.js` | `map-loader` |
 | The corridor detail layer (2 m tiles within 150 m of the piste, LRU, 60 MB budget) | `corridor-layer.js` | `map-loader` |
-| Whole-mountain height tiles (G7a, ADR 0015): five levels (1 to 16 m) of 64-texel tiles from the terrain, the 4 x 4 ring each level needs around the camera, the memory figure; not yet sampled by the view (G7b) | `height-tiles.js` | `height-tiles` |
+| Whole-mountain height tiles (G7a, ADR 0015): five levels (1 to 16 m) of 64-texel tiles from the terrain, the 4 x 4 ring each level needs around the camera, the memory figure; sampled by the GPU terrain's rings (G7b, `view/gl/tile-rings.js`) | `height-tiles.js` | `height-tiles` |
+| **Steepness and data defects (C4c, R5)**: slope classes (rideable up to 38 deg, steep to 45, cliff above), spike and pit repair, the talus rule that eases cliff faces to ramps at load, `world.slopes.classAt(x, y)` for rocks and slide-out; the validator's counts per class | `slope-rules.js`, `map-loader.js`, `map-file/validate.js` | `slope-rules`, `map-loader`, `map-validate` |
 | What tests can read of the world | `fields.js` | `facade` |
