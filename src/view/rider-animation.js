@@ -47,9 +47,9 @@ function riderAnimInput(view, game, dt) {
   wiped: a.wiped,
   grinding: a.grinding,
   grindStyle: a.grindStyle,
-  // the grind's lean into a bend and its balance: not in AnimInput yet (K5 asks Shared), so read from RiderState
-  grindLean: rider.grind ? rider.grind.lean : 0,
-  grindBalance: rider.grind ? rider.grind.balance : 0,
+  grindLean: a.grindLean,
+  grindBalance: a.grindBalance,
+  preload: a.preload,
   airborne: air,
   braking: a.braking,
   landed,

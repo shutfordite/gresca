@@ -1,5 +1,5 @@
 /*
- * Gresca · rider animation  v0.5.0
+ * Gresca · rider animation  v0.6.0
  * Pure maths on top of the Hanga Dawn spec (HANGA). No canvas, no DOM.
  * Loads in the browser (window.RiderAnim) and in Node (require), like the spec module.
  *
@@ -20,7 +20,7 @@ var HANGA = root.HANGA || (typeof require === 'function' ? require('./gresca-han
 var D2R = Math.PI / 180, R2D = 180 / Math.PI, LIVE = '__live';
 
 var RA = {
- version: '0.5.0',
+ version: '0.6.0',
  /* Every number here is a starting point to tune on a phone. */
  tune: {
   edgeFull: 0.6,       // rad of edge angle that counts as a full carve (turn = 1 for poseFor)
@@ -65,10 +65,12 @@ var RA = {
   fakieSmooth: 0.1,    // s, time constant of the fakie look easing in and out (entering and leaving switch)
   sideHold: 0.26,      // cos of the angle from travel the equipment must pass before the upper body's side flips
   flipMin: 0.15,       // rad, the flip angle past which the rider counts as flipping (tuck pose), about 9 deg
+  preloadCrouch: 0.12, // m, extra crouch (hips, knees and back, board and skis alike) at a full preload
   grindCrouch: 0.03,   // m, extra crouch on a rail or box (the knees take the vibration)
   grindStyleSmooth: 0.12, // s, time constant of the boardslide and lipslide weights (the pose eases in and out)
   grindTwistMax: 100,  // deg, most a skier's upper body turns against skis lying across a rail (to face down it)
-  grindLeanGain: 0.7,  // deg of body lean per deg of the rider's lean into a bend (the view passes it, not AnimInput)
+  grindLeanMax: 0.6,   // rad, the rider's lean into a bend at AnimInput.grindLean 1 (the sim's GRIND.MAX_LEAN)
+  grindLeanGain: 0.7,  // deg of body lean per deg of the rider's lean into a bend
   grindShift: 0.004,   // m of upper-body shift per deg of lean when it cannot be a roll (equipment across the rail)
   balanceRoll: 12,     // deg, extra lean toward the side the balance is drifting to, at a full balance of 1
   balanceSmooth: 0.08, // s, time constant of the balance read
@@ -163,6 +165,20 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function smooth(t) { return t * t * (3 - 2 * t); }
 function wrapRad(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 function copyJ(J) { var o = {}, k; for (k in J) o[k] = [J[k][0], J[k][1], J[k][2]]; return o; }
+/* Copies the joints of src into dst, reusing dst's own arrays (no allocation once dst has every joint). */
+function copyInto(dst, src) {
+ var k, d, v;
+ for (k in src) {
+  v = src[k];
+  d = dst[k];
+  if (!d) dst[k] = [v[0], v[1], v[2]];
+  else { d[0] = v[0]; d[1] = v[1]; d[2] = v[2]; }
+ }
+ return dst;
+}
+/* The board's leading and trailing shoulder, elbow and hand (frozen, read only). */
+var BOARD_LEAD = Object.freeze([Object.freeze(['shF', 'shB']), Object.freeze(['elbF', 'elbB']), Object.freeze(['hanF', 'hanB'])]);
+var GRIND_STYLES = Object.freeze(['5050', 'boardslide', 'lipslide']);
 
 /* Absolute joints of a named spec pose, regular stance. */
 RA.poseTarget = function (rig, pose) { return HANGA.poseJoints(rig, pose, 'regular'); };
@@ -208,14 +224,19 @@ RA.create = function (rig) {
   landedAgo: null,
   time: 0,
   J: RA.poseTarget(rig, 'ride'),
+  sp: [0, 0],
+  targets: {},
+  poseIn: {},
  };
 };
 
 /* One damped spring step: x'' = -w²(x - rest) - 2ζw x' + force. */
-function spring(x, v, rest, hz, zeta, force, dt) {
+function spring(x, v, rest, hz, zeta, force, dt, out) {
  var w = 2 * Math.PI * hz;
  v += (-w * w * (x - rest) - 2 * zeta * w * v + force) * dt;
- return [x + v * dt, v];
+ out[0] = x + v * dt;
+ out[1] = v;
+ return out;
 }
 
 /*
@@ -239,8 +260,9 @@ function spring(x, v, rest, hz, zeta, force, dt) {
  *   feetAccelUp m/s², vertical acceleration of the ground under the feet (0 in the air)
  *   slopeDeg, meanSlopeDeg   local slope and the map's mean gradient
  *   grindStyle  AnimInput.grindStyle: '5050' | 'boardslide' | 'lipslide', read while grinding
- *   grindLean   rad, optional: the rider's lean into a bend on a rail (RiderState.grind.lean), + leans left
- *   grindBalance  -1..1, optional: how far off balance on a rail (RiderState.grind.balance), + drifts to the left
+ *   grindLean   AnimInput.grindLean, -1..1, optional: the rider's lean into a bend on a rail, + leans left
+ *   grindBalance  AnimInput.grindBalance, -1..1, optional: how far off balance on a rail, + drifts to the left
+ *   preload     AnimInput.preload, 0..1, optional: the crouch before an ollie pop (on the snow), 1 fully
  * }
  */
 RA.update = function (s, inp, dt) {
@@ -285,26 +307,32 @@ RA.update = function (s, inp, dt) {
  s.bodyPitch = flipRot / D2R;
  s.flipping = Math.abs(flipRot) > T.flipMin;
  // turn is already in the rider's frame (riderSide), so poseFor gets goofy: false and toe stays the +x edge
- var name = HANGA.poseFor({
-  rig: rig,
-  wiped: inp.wiped,
-  grinding: inp.grinding,
-  airborne: inp.airborne,
-  flipping: s.flipping,
-  landedAgo: s.landedAgo,
-  braking: inp.braking && onSnow,
-  brakeSide: s.brakeSide,
-  approach: inp.approach && onSnow,
-  isSwitch: fakie,
-  lookSide: s.fakieSide > 0 ? 'left' : 'right',
-  turn: s.turn,
-  goofy: false,
- });
- if (name !== s.pose) { s.from = copyJ(s.poseJ); s.pose = name; s.t = 0; s.dur = HANGA.blendTime(name); }
+ var pin = s.poseIn;
+ pin.rig = rig;
+ pin.wiped = inp.wiped;
+ pin.grinding = inp.grinding;
+ pin.airborne = inp.airborne;
+ pin.flipping = s.flipping;
+ pin.landedAgo = s.landedAgo;
+ pin.braking = inp.braking && onSnow;
+ pin.brakeSide = s.brakeSide;
+ pin.approach = inp.approach && onSnow;
+ pin.isSwitch = fakie;
+ pin.lookSide = s.fakieSide > 0 ? 'left' : 'right';
+ pin.turn = s.turn;
+ pin.goofy = false;
+ var name = HANGA.poseFor(pin);
+ if (name !== s.pose) { s.from = copyInto(s.fromJ || (s.fromJ = {}), s.poseJ); s.pose = name; s.t = 0; s.dur = HANGA.blendTime(name); }
  s.t += dt;
- var tgt = RA.poseTarget(rig, name), w = s.dur > 0 ? smooth(Math.min(1, s.t / s.dur)) : 1;
+ var bi, tgt = s.targets[name] || (s.targets[name] = RA.poseTarget(rig, name)), w = s.dur > 0 ? smooth(Math.min(1, s.t / s.dur)) : 1;
  if (!s.from || w >= 1) { s.poseJ = tgt; s.from = null; }
- else { s.poseJ = {}; for (k in tgt) s.poseJ[k] = [0, 1, 2].map(function (i) { return s.from[k][i] + (tgt[k][i] - s.from[k][i]) * w; }); }
+ else {
+  // blend into joints of the state's own (the cached targets are never written)
+  s.poseJ = s.blendJ || (s.blendJ = copyJ(tgt));
+  for (k in tgt) {
+   for (bi = 0; bi < 3; bi++) s.poseJ[k][bi] = s.from[k][bi] + (tgt[k][bi] - s.from[k][bi]) * w;
+  }
+ }
 
  // ---- 1b. body twist: the upper body leads toward travel, the lower body and equipment keep the heading ----
  // twist (deg, + clockwise seen from above, the spec's sign) = equipment heading - upper-body heading. The upper body
@@ -361,7 +389,7 @@ RA.update = function (s, inp, dt) {
  // On a rail the lean is the rider's into the bend plus the way the balance is drifting (both + to the left of travel).
  // With the equipment across the rail a roll would tip the rider along it, so that part leans over the equipment
  // instead (s.grindLean, deg, applied in applyBody as a shift toward the side of travel the nose points to).
- var gl = gr ? T.grindLeanGain * R2D * (inp.grindLean || 0) + T.balanceRoll * s.bal : 0;
+ var gl = gr ? T.grindLeanGain * R2D * (inp.grindLean || 0) * T.grindLeanMax + T.balanceRoll * s.bal : 0;
  gl = clamp(gl, -T.leanMax, T.leanMax);
  s.grindLean = gl * slideW;
  s.noseLeft = inp.facing != null && inp.travelDir != null && Math.sin(inp.facing - inp.travelDir) < 0 ? -1 : 1;
@@ -386,11 +414,12 @@ RA.update = function (s, inp, dt) {
   if (onSnow) {
    rest = clamp(T.steepPerDeg * ((inp.slopeDeg || 0) - (inp.meanSlopeDeg || 0)), T.steepMin, T.steepMax) +
           T.tuckDepth * clamp(((inp.speed || 0) - T.tuckFrom) / (T.tuckTo - T.tuckFrom), 0, 1) + T.skidSit * s.skidW;
+   if (inp.preload > 0) rest += T.preloadCrouch * clamp(inp.preload, 0, 1);
    force = clamp(inp.feetAccelUp || 0, -T.feetAccelMax, T.feetAccelMax);
   } else if (gr) rest = T.grindCrouch;
   for (i = 0; i < sub; i++) {
-   r = spring(s.roll, s.rollV, rollT, T.rollHz, T.rollZeta, 0, h); s.roll = r[0]; s.rollV = r[1];
-   r = spring(s.comp, s.compV, rest, T.compHz, T.compZeta, force, h); s.comp = r[0]; s.compV = r[1];
+   r = spring(s.roll, s.rollV, rollT, T.rollHz, T.rollZeta, 0, h, s.sp); s.roll = r[0]; s.rollV = r[1];
+   r = spring(s.comp, s.compV, rest, T.compHz, T.compZeta, force, h, s.sp); s.comp = r[0]; s.compV = r[1];
    if (s.comp > T.compMax) { s.comp = T.compMax; s.compV = Math.min(0, s.compV); }
    if (s.comp < T.compMin) { s.comp = T.compMin; s.compV = Math.max(0, s.compV); }
   }
@@ -402,21 +431,22 @@ RA.update = function (s, inp, dt) {
 
 /* On a rail: the style's joint offsets, the lean over equipment lying across it, the balance wobble. */
 function applyGrind(s, J, g) {
- var T = RA.tune, table = RA.grindPoses[s.rig], a = Math.abs(s.bal), k, j, d;
- var w = { '5050': s.grindW * (1 - Math.min(1, s.slideB + s.slideL)), boardslide: s.slideB, lipslide: s.slideL }, st;
- for (st in w) {
-  if (!w[st]) continue;
-  for (j in table[st]) { d = table[st][j]; for (k = 0; k < 3; k++) J[j][k] += d[k] * w[st]; }
+ var T = RA.tune, table = RA.grindPoses[s.rig], a = Math.abs(s.bal), k, j, d, i, n, wt;
+ for (i = 0; i < GRIND_STYLES.length; i++) {
+  // the weights of the 50-50, the boardslide and the lipslide
+  wt = i === 0 ? s.grindW * (1 - Math.min(1, s.slideB + s.slideL)) : i === 1 ? s.slideB : s.slideL;
+  if (!wt) continue;
+  for (j in table[GRIND_STYLES[i]]) { d = table[GRIND_STYLES[i]][j]; for (k = 0; k < 3; k++) J[j][k] += d[k] * wt; }
  }
  // lean across the rail: the upper body shifts along the equipment, the hips a little the other way
  var shift = s.grindLean * s.noseLeft * T.grindShift;
- g.upper.forEach(function (n) { J[n][2] += shift; });
- g.hips.forEach(function (n) { J[n][2] -= 0.4 * shift; });
+ for (i = 0; i < g.upper.length; i++) J[g.upper[i]][2] += shift;
+ for (i = 0; i < g.hips.length; i++) J[g.hips[i]][2] -= 0.4 * shift;
  // balance wobble: the hands swing and rise, the upper body sways, faster the closer to falling
  var m = clamp((a - T.wobbleFrom) / (1 - T.wobbleFrom), 0, 1);
  if (m > 0) {
   var ph = 2 * Math.PI * (T.wobbleHz + (T.wobbleHzMax - T.wobbleHz) * m) * s.time, sw = Math.sin(ph);
-  g.upper.forEach(function (n) { J[n][0] += T.wobbleSway * m * sw; });
+  for (i = 0; i < g.upper.length; i++) J[g.upper[i]][0] += T.wobbleSway * m * sw;
   for (k in g.hands) {
    var side = g.hands[k][0] || 1;
    J[k][1] += T.wobbleArm * m * (0.5 + 0.5 * Math.sin(ph + side));
@@ -427,15 +457,15 @@ function applyGrind(s, J, g) {
 
 /* Body dynamics as joint offsets on top of the blended pose. */
 RA.applyBody = function (s, inp, onSnow) {
- var T = RA.tune, g = RA.groups[s.rig], J = copyJ(s.poseJ), q = s.comp - (onSnow ? s.rise : 0), f = g.fwd, k;
+ var T = RA.tune, g = RA.groups[s.rig], J = copyInto(s.J, s.poseJ), q = s.comp - (onSnow ? s.rise : 0), f = g.fwd, k, i;
  if (inp.wiped) return J;
  // Compression: hips drop, knees go forward, the upper body folds forward over the feet.
- g.hips.forEach(function (j) { J[j][1] -= q; J[j][2] -= g.hipsBack * q; });
- g.knees.forEach(function (j) { J[j][1] -= 0.5 * q; J[j][f] += 0.45 * q; });
- g.upper.forEach(function (j) { J[j][1] -= 1.05 * q; J[j][f] += 0.5 * q; });
+ for (i = 0; i < g.hips.length; i++) { J[g.hips[i]][1] -= q; J[g.hips[i]][2] -= g.hipsBack * q; }
+ for (i = 0; i < g.knees.length; i++) { J[g.knees[i]][1] -= 0.5 * q; J[g.knees[i]][f] += 0.45 * q; }
+ for (i = 0; i < g.upper.length; i++) { J[g.upper[i]][1] -= 1.05 * q; J[g.upper[i]][f] += 0.5 * q; }
  if (onSnow && (inp.speed || 0) < 1) {
   var b = T.breathe * Math.sin(2 * Math.PI * T.breatheHz * s.time);
-  g.upper.forEach(function (j) { J[j][1] += b; });
+  for (i = 0; i < g.upper.length; i++) J[g.upper[i]][1] += b;
  }
  var fixes = RA.poseFixes[s.rig], fk, fj, fd;
  for (fk in fixes) {
@@ -454,23 +484,23 @@ RA.applyBody = function (s, inp, onSnow) {
  }
  // Angulation: the legs take the lean, the upper body leans back toward upright.
  var sr = Math.sin(s.roll * D2R), hipY = J.hipC[1];
- g.upper.forEach(function (j) { J[j][0] += (J[j][1] - hipY) * sr * T.angulation; });
+ for (i = 0; i < g.upper.length; i++) J[g.upper[i]][0] += (J[g.upper[i]][1] - hipY) * sr * T.angulation;
  // Skis: the inside ski runs ahead (the L joints are on the rider's -x, where the body leans for a + roll).
  if (onSnow && s.rig === 'ski') {
   var lead = clamp(s.roll / T.leanMax, -1, 1) * T.skiLead;
   for (k = 0; k < 2; k++) {
    var ahead = Math.max(0, k ? -lead : lead), joints = g.lead[k];
-   for (var i = 0; i < joints.length; i++) J[joints[i]][2] += ahead;
+   for (i = 0; i < joints.length; i++) J[joints[i]][2] += ahead;
   }
  }
  // Board: the shoulders lead into the turn. The rider faces +x and travels along +z (riderSide 1) or -z (-1), so the
  // leading side is F or B; s.turn is + toward the rider's +x, so the leading side moves with it and the other against.
  if (onSnow && s.rig === 'board') {
   var fwdSide = (s.riderSide || 1) > 0, ld = T.boardLead * s.turn * (1 - s.brakeW);
-  [['shF', 'shB'], ['elbF', 'elbB'], ['hanF', 'hanB']].forEach(function (pair) {
-   J[pair[fwdSide ? 0 : 1]][0] += ld;
-   J[pair[fwdSide ? 1 : 0]][0] -= ld;
-  });
+  for (i = 0; i < BOARD_LEAD.length; i++) {
+   J[BOARD_LEAD[i][fwdSide ? 0 : 1]][0] += ld;
+   J[BOARD_LEAD[i][fwdSide ? 1 : 0]][0] -= ld;
+  }
  }
  // Arms: the outside hand rises and reaches out; all hands trail behind a change of lean.
  var out = clamp(s.roll / T.leanMax, -1, 1), lag = s.rollTarget - s.roll;
