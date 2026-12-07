@@ -249,7 +249,8 @@ function paintVillage(mx, colour, { FIN, cx }) {
 
 /**
  * The minimap straight from the terrain (no colour map): one sample of the snow's tone per minimap px
- * over the map's grid or a real map's run window (area: {frame}), lit from the slope on the window's grid as the colour map
+ * over the map's grid or a real map's run window (area: {frame}), lit from the slope on the window's grid as the
+ * colour map
  * is, groomed on the piste, rock where steep. About 4300 samples.
  */
 function paintMinimap(minimap, world, area, look) {

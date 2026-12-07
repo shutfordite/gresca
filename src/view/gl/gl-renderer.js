@@ -139,7 +139,8 @@ function addSky(THREE, glScene, look) {
 /**
  * The GPU terrain on canvas (with its WebGL2 context gl) for the built world: the height and surface rings around the
  * camera (tile-rings.js, ADR 0015: about 2.6 MiB on the GPU whatever the map's size), and the meshes (trees, park,
- * and a procedural map's lift, village and finish), built once. Returns {render(view, scene), bytes (terrainTextureBytes plus the
+ * and a procedural map's lift, village and finish), built once. Returns {render(view, scene), bytes
+ * (terrainTextureBytes plus the
  * rings' CPU scratch and the trees' and the park's buffers), rings {now, spread: tiles baked}, restore() (re-bakes
  * the rings after a lost context), trees {drawCalls, trianglesPerTree, drawn, triangles: this frame's}, park
  * {drawCalls, triangles, kickers, rails, flags, drawn: features drawn this frame}}; render bakes the tiles the camera

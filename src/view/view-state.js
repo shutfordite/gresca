@@ -42,7 +42,8 @@ export const GL_STAGE = Object.freeze({
 /**
  * A new view: W, Hh (screen canvas px), cssW (its CSS width, px, read at resize so a frame never forces a layout), lo/lx (the low-res terrain render canvas and context), occ (per render
  * column and terrain sample, the screen row the terrain reached: hides trees behind ridges), map/mx (the W0 × H0
- * colour map canvas, one px per m of the map's grid; null until the CPU raycaster builds it) and col/col0 (its live RGBA, with ski tracks, and as built) and
+ * colour map canvas, one px per m of the map's grid; null until the CPU raycaster builds it) and col/col0 (its live
+ * RGBA, with ski tracks, and as built) and
  * mapFrame (where its texels sit in the world; all three set after the build),
  * fog (the Look's fog RGB), drawn (the rider pose last drawn: x, y m, z m above the ground, alpha), groundM (m, the
  * ground under it, from updateCamera()), the rider animation (anim, animPrev, riderList, riderYaw deg) and counts of

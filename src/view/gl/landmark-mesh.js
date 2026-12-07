@@ -1,6 +1,6 @@
-// The procedural maps' landmarks on the GPU (G5): the lift line (pylons, cable, signs), the village below the finish and
-// the finish arch with its checkered line, built once from the map's layout (world/build.js MAPS) as part of the park
-// mesh (park-mesh.js). They were painted into the CPU colour map; the GPU draws them as geometry. A real map has no
+// The procedural maps' landmarks on the GPU (G5): the lift line (pylons, cable, signs), the village below the finish
+// and the finish arch with its checkered line, built once from the map's layout (world/build.js MAPS) as part of the
+// park mesh (park-mesh.js). They were painted into the CPU colour map; the GPU draws them as geometry. A real map has no
 // layout and no landmarks (nothing on a real map says where lifts or houses are). Colours are the Look's roles.
 import { hash } from '../../world/noise.js';
 import { hexRgb } from '../look/look.js';
@@ -46,7 +46,7 @@ export const LANDMARK = Object.freeze({
 
 const unitRgb = (css) => hexRgb(css).map((c) => c / 255);
 
-/** The landmarks' colours from the Look as 0..1 RGB: lift, liftSign, roof, roofAlt, snowRoof, wall, light, dark, post. */
+/** The landmarks' colours from the Look, 0..1 RGB: lift, liftSign, roof, roofAlt, snowRoof, wall, light, dark, post. */
 export function landmarkLook(look) {
  const c = (role) => unitRgb(look.colour(role));
  const timber = c('mapRoofAlt');
@@ -187,7 +187,7 @@ function addCheck(g, ctx, u0, u1, colour) {
  g.indices.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
 }
 
-// The finish: the checkered line across the piste, a post at each end and a banner of the same checks between their tops.
+// The finish: the checkered line across the piste, a post at each end and a banner of checks between their tops.
 function addFinish(g, ctx) {
  const L = LANDMARK;
  const { frame, terrain, layout, colours, scratch } = ctx;
