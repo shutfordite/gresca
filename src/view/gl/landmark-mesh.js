@@ -1,7 +1,7 @@
 // The procedural maps' landmarks on the GPU (G5): the lift line (pylons, cable, signs), the village below the finish
 // and the finish arch with its checkered line, built once from the map's layout (world/build.js MAPS) as part of the
-// park mesh (park-mesh.js). They were painted into the CPU colour map; the GPU draws them as geometry. A real map has no
-// layout and no landmarks (nothing on a real map says where lifts or houses are). Colours are the Look's roles.
+// park mesh (park-mesh.js). They were painted into the CPU colour map; the GPU draws them as geometry. A real map
+// has no layout and no landmarks (nothing on a real map says where lifts or houses are). Colours are the Look's roles.
 import { hash } from '../../world/noise.js';
 import { hexRgb } from '../look/look.js';
 import { pushVertex, addBeam, quadOut, groundNormal, beginFeature, endFeature } from './mesh-build.js';

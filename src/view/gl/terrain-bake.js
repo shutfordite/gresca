@@ -1,5 +1,5 @@
-// Half-float packing for the GL terrain's R16F uploads. Pure: typed arrays in, typed arrays out, no GL. (Heights, slopes,
-// relief, groomed, the trees' shadows and the piste come from the rings: tile-bake.js, ADR 0015; the lift, village and
+// Half-float packing for the GL terrain's R16F uploads. Pure: typed arrays in, typed arrays out, no GL. (Heights,
+// slopes, relief, groomed, the trees' shadows and the piste come from the rings: tile-bake.js, ADR 0015; the lift, village and
 // finish are meshes: landmark-mesh.js.)
 
 // The IEEE half-float bits of the 32-bit float whose bits are b, rounded to nearest.
