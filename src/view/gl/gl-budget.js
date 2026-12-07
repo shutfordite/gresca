@@ -14,24 +14,22 @@ const HEIGHT_BYTES = 4;  // R32F, one 32-bit float: the height rings, TILE_LEVEL
 const SURFACE_BYTES = 4; // RGBA8: groomed, the trees' sun visibility, loose snow, spare; SURFACE_LEVELS layers
 const ACROSS_BYTES = 2;  // R16F, one half float: the piste's across coordinate, level 0's ring only
 const SUN_BYTES = 1;     // R8: the terrain's cast shadows (drawn on the GPU), SURFACE_LEVELS layers
-const PAINT_BYTES = 4;   // RGBA8: the colour map and its feature weight (a procedural map's painted features, G5)
 const DETAIL_BYTES = 4;  // RGBA8, with a mipmap chain
 const MIPMAP_CHAIN = 4 / 3; // a full mipmap chain adds a third
 
 /**
- * The texture memory (bytes) of the GPU terrain: rings of ringSide x ringSide texels (tile-rings.js side), a paint
- * texture of paintW x paintH texels (1 x 1 on a real map) and the detail texture. Returns {gpuBytes (all textures on
- * the GPU, the detail texture with its mipmaps), cpuBytes (what is kept on the CPU: the paint and detail textures'
- * copies and ringCpuBytes, the rings' scratch and indexes; the rings keep no copy, a lost context re-bakes them)}.
+ * The texture memory (bytes) of the GPU terrain: rings of ringSide x ringSide texels (tile-rings.js side) and the
+ * detail texture. Returns {gpuBytes (all textures on the GPU, the detail texture with its mipmaps), cpuBytes (what is
+ * kept on the CPU: the detail texture's copy and ringCpuBytes, the rings' scratch and indexes; the rings keep no copy,
+ * a lost context re-bakes them)}.
  */
-export function terrainTextureBytes(ringSide, paintW, paintH, ringCpuBytes = 0) {
+export function terrainTextureBytes(ringSide, ringCpuBytes = 0) {
  const ringTexels = ringSide * ringSide;
  const rings = ringTexels * (TILE_LEVELS * HEIGHT_BYTES + SURFACE_LEVELS * (SURFACE_BYTES + SUN_BYTES) + ACROSS_BYTES);
- const paint = paintW * paintH * PAINT_BYTES;
  const detailTexels = DETAIL_SIZE * DETAIL_SIZE;
  return {
-  gpuBytes: rings + paint + Math.round(detailTexels * DETAIL_BYTES * MIPMAP_CHAIN),
-  cpuBytes: ringCpuBytes + paint + detailTexels * DETAIL_BYTES,
+  gpuBytes: rings + Math.round(detailTexels * DETAIL_BYTES * MIPMAP_CHAIN),
+  cpuBytes: ringCpuBytes + detailTexels * DETAIL_BYTES,
  };
 }
 

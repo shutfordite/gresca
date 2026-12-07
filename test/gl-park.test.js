@@ -164,8 +164,8 @@ for (const [name, g] of Object.entries(maps)) {
   it('stays small: counted in the same budget as the textures', () => {
    const bytes = parkMeshBytes(mesh);
    assert.ok(bytes.gpuBytes < 2 * 1048576, 'GPU bytes ' + bytes.gpuBytes);
-   const sum = addGpuBytes(terrainTextureBytes(256, 1000, 2450), bytes);
-   assert.equal(sum.gpuBytes, terrainTextureBytes(256, 1000, 2450).gpuBytes + bytes.gpuBytes);
+   const sum = addGpuBytes(terrainTextureBytes(256), bytes);
+   assert.equal(sum.gpuBytes, terrainTextureBytes(256).gpuBytes + bytes.gpuBytes);
   });
 
   it('is the same every time and uses no Math.random', () => {

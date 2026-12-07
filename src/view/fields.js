@@ -87,6 +87,7 @@ export function viewDebug(g) {
   renderPixels: () => view.lx.getImageData(0, 0, view.lo.width, view.lo.height).data, // RGBA of the last terrain render
   // true once the CPU colour map is painted (a real map on the GPU leaves it until the CPU raycaster draws, G7b)
   hasColourMap: () => view.col !== null,
+  hasColourMapCanvas: () => view.map !== null, // the W0 × H0 canvas exists (the GPU terrain never makes it)
   ringsGpu: () => (view.ringGpu ? { ...view.ringGpu } : null), // the GPU rings' tiles baked {now, spread}, or null
   colourAt: (px, py) => colourOf(view.col, px, py),      // live colour map (with tracks)
   baseColourAt: (px, py) => colourOf(view.col0, px, py), // as built

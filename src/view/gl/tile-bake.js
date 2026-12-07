@@ -109,7 +109,7 @@ function upsample(lattice, n, stride, out) {
 /** Levels whose tiles carry a surface: the clipmap draws levels 0 to 3; level 4's heights only cast shadows. */
 export const SURFACE_LEVELS = 4;
 /** Rows of heights one bake phase fills: a tile's heights take TILE_TEXELS / HEIGHT_ROWS phases. */
-export const HEIGHT_ROWS = 16;
+const HEIGHT_ROWS = 16;
 const HEIGHT_PHASES = TILE_TEXELS / HEIGHT_ROWS;
 const PISTE_PHASES = 2;  // the groomed lattice's rows in this many phases
 const POWDER_PHASES = 4; // the loose snow's lattice rows in this many (near the piste each sample is ~5 heights)

@@ -206,7 +206,7 @@ describe('shadow texture memory and the GPU path', () => {
  it('costs no texture for the ridges (read along the sun) and one byte of the surface for the trees', () => {
   assert.deepEqual(SURFACE_CHANNELS, ['groomed', 'treeVisibility', 'powder', 'spare']);
   const before = 38 * 1048576; // E1: about 38 MiB for the procedural map, with its slope and aux textures
-  const bytes = terrainTextureBytes(256, 1000, 2450);
+  const bytes = terrainTextureBytes(256);
   assert.ok(bytes.gpuBytes < before / 3, 'gpu ' + bytes.gpuBytes);
   assert.doesNotMatch(SNOW_FRAGMENT, /uAux|uSlope/, 'no aux or slope texture');
  });
@@ -217,7 +217,7 @@ describe('shadow texture memory and the GPU path', () => {
   assert.deepEqual(t.map((x) => Math.round(x * 255)), [1, 3, 5].map((o) => parseInt(hex.slice(o, o + 2), 16)));
  });
 
- it('paints the tree shadows into the colour map for the CPU raycaster only', () => {
+ it('paints the tree shadows into the colour map of the CPU raycaster (the GPU never builds it, G5)', () => {
   const frame = createMapFrame();
   const fills = [];
   const ctx = {
@@ -225,10 +225,7 @@ describe('shadow texture memory and the GPU path', () => {
    fill() { fills.push(this.fillStyle); },
   };
   const trees = [{ x: 10, y: -10 }, { x: 20, y: -30 }];
-  paintTrees(ctx, trees, frame, look.colour, true);
+  paintTrees(ctx, trees, frame, look.colour);
   assert.deepEqual(fills, ['mapTreeShadow', 'treeCrown', 'mapTreeShadow', 'treeCrown'].map(look.colour));
-  fills.length = 0;
-  paintTrees(ctx, trees, frame, look.colour, false);
-  assert.deepEqual(fills, ['treeCrown', 'treeCrown'].map(look.colour), 'the GPU bakes its own soft shadows');
  });
 });

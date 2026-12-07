@@ -8,7 +8,7 @@ import { hexRgb } from '../look/look.js';
 import { pushVertex, cross, sub, groundNormal, beginFeature, endFeature } from './mesh-build.js';
 
 /** Tunables of the jump decals. Lengths are metres. */
-export const JUMP_LOOK = Object.freeze({
+const JUMP_LOOK = Object.freeze({
  ROW_M: 1,             // m of s between the rows of the snow decal (it follows the snow's curve)
  WALL_COLS: 4,         // columns across a sidewall's face
  SNOW_RISE_M: 0.03,    // m, the snow decal above the stamped snow

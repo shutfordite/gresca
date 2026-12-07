@@ -6,7 +6,7 @@ import { hexRgb } from '../look/look.js';
 import { pushVertex, sub, cross, unit, dot, addBeam, quadOut, beginFeature, endFeature } from './mesh-build.js';
 
 /** Tunables of the rails and boxes. Lengths are metres. */
-export const RAIL_LOOK = Object.freeze({
+const RAIL_LOOK = Object.freeze({
  SIDES: 8,               // corners of a tube's cross-section
  MITRE_MAX: 1.5,         // most a bend widens a tube or deck at its corner (1 / cos of half the turn, capped)
  BOX_BODY_M: 0.2,        // m, how far a box's blue sides reach below its deck (the spec has no figure)

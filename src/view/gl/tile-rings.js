@@ -16,7 +16,7 @@ export const RING_SAFE_TEXELS = 80;
 /** Bake phases run a frame for tiles not yet needed (each about 1 ms in Node; ADR 0015 asks under ~2 ms a frame). */
 export const BAKE_PHASES_PER_FRAME = 2;
 /** Texels of its level a missing tile may be from being needed before a frame bakes twice as many phases. */
-export const URGENT_TEXELS = 8;
+const URGENT_TEXELS = 8;
 
 const SLOTS = RING_TILES * RING_TILES;
 const EMPTY = -1;

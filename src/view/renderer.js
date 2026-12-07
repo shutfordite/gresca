@@ -44,7 +44,7 @@ function drawCpu(view, scene, dt) {
  * one in view.renderer {name: 'cpu' | 'gl', fallback: null or why; with the GPU also lost, losses, restores, gpuBytes,
  * cpuBytes (gl/context-loss.js)}. A lost WebGL context draws the terrain with the CPU raycaster until it is
  * restored (on a real map its colour map is built then, once), and the restored context re-bakes the rings. Call
- * after buildColourMap().
+ * after placeGpuMap() or buildColourMap().
  */
 export function chooseRenderer(opts, view, scene) {
  view.renderer = { name: 'cpu', fallback: null };
