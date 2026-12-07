@@ -69,7 +69,7 @@ export function animInput(rider, session, course, out) {
  out.grindStyle = rider.grind ? rider.grind.style : '5050';
  out.grindLean = rider.grind ? grindLeanOf(rider.grind) : 0;
  out.grindBalance = rider.grind ? rider.grind.balance : 0;
- out.preload = 0; // S2 fills it with the ollie's crouch
+ out.preload = session.preload; // the ollie's crouch, 0 off ?spike=ollie
  const p = course.project(rider.x, rider.y, out.where);
  out.approach = speed > APPROACH_SPEED && isApproaching(course, p.s, p.d); // the view adds "on the snow"
  return out;

@@ -101,6 +101,7 @@ export function createGame(env) {
  const camera = createCamera(mapFrame, CAM_MODES[camMode.index]);
  const rider = createRider();
  const session = createSession();
+ session.ollie = env.ollie || 0; // spike: ollie preload A or B
  const input = createInput();
  const rng = createRng(1);
  const spray = createSpray(rng); // snow spray (sim/particles.js)
