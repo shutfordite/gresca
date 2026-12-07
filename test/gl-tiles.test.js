@@ -264,7 +264,8 @@ describe('the shader\'s level for a point', () => {
 
 describe('the snow\'s slopes and relief', () => {
  it('come from the height rings in the vertex shader, not from baked textures', () => {
-  const centralDifferences = 'vSlope = vec2(heightAt(uv + du) - heightAt(uv - du), heightAt(uv + dv) - heightAt(uv - dv))';
+  const centralDifferences = 'vSlope = vec2(heightAt(uv + du) - heightAt(uv - du), ' +
+   'heightAt(uv + dv) - heightAt(uv - dv))';
   assert.ok(SNOW_VERTEX.includes(centralDifferences));
   assert.match(SNOW_VERTEX, /vRelief = reliefAt\(uv, h\)/);
   assert.match(SNOW_FRAGMENT, /vec2 g = vSlope;/);
