@@ -1,7 +1,7 @@
 // @areas sim
 // Named scenes (src/scenes.js): every one loads through the façade at any map placement, lands in its state, is
 // paused and deterministic.
-import { describe, it } from 'node:test';
+import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './harness.js';
 
@@ -33,32 +33,45 @@ describe('scenes', () => {
   for (const x of g.raw.scenes()) assert.ok(x.note.length > 0, x.name + ' has a note');
  });
 
+ // One game per rotation, every scene applied in turn: a scene sets the whole state it shows, so a fresh load per
+ // scene (about 1 s each) proved nothing more. start() before each scene puts the game back to running, so a scene
+ // that left the game unpaused would still fail its 'paused' check; the order test below proves no scene depends on
+ // the one before it.
  for (const deg of ROTATIONS) {
-  for (const name of NAMES) {
-   it(`${name} loads at map rotation ${deg} deg, paused, in its state`, async () => {
-    const g = await load({ rotationDeg: deg });
-    const note = g.raw.scene(name);
-    const s = g.state();
-    assert.equal(note, g.raw.scenes().find((x) => x.name === name).note);
-    assert.equal(s.phase, 'ready', 'paused');
-    assert.ok(!s.crashed, 'not crashed');
-    assert.ok(EXPECT[name](s), name + ' state: ' + JSON.stringify(s));
-    g.frames(2);
-    g.raf(1000);
-    g.raf(2000); // a real browser frame two seconds on: a paused scene does not move
-    assert.deepEqual(g.state().x, s.x);
-    assert.deepEqual(g.state().y, s.y);
-   });
-  }
+  describe(`at map rotation ${deg} deg`, () => {
+   let g;
+   before(async () => { g = await load({ rotationDeg: deg }); });
+   for (const name of NAMES) {
+    it(`${name} loads paused, in its state`, () => {
+     g.raw.start();
+     assert.equal(g.state().phase, 'run', 'the game runs before the scene');
+     const note = g.raw.scene(name);
+     const s = g.state();
+     assert.equal(note, g.raw.scenes().find((x) => x.name === name).note);
+     assert.equal(s.phase, 'ready', 'paused');
+     assert.ok(!s.crashed, 'not crashed');
+     assert.ok(EXPECT[name](s), name + ' state: ' + JSON.stringify(s));
+     g.frames(2);
+     g.raf(1000);
+     g.raf(2000); // a real browser frame two seconds on: a paused scene does not move
+     assert.deepEqual(g.state().x, s.x);
+     assert.deepEqual(g.state().y, s.y);
+    });
+   }
+  });
  }
 
- it('the same scene gives the same state every time', async () => {
+ it('the same scene gives the same state every time, whatever scene came before', async () => {
   const a = await load();
   const b = await load();
+  const forward = new Map();
   for (const name of NAMES) {
    a.raw.scene(name);
+   forward.set(name, a.state());
+  }
+  for (const name of [...NAMES].reverse()) {
    b.raw.scene(name);
-   assert.deepEqual(a.state(), b.state(), name);
+   assert.deepEqual(b.state(), forward.get(name), name);
   }
  });
 
