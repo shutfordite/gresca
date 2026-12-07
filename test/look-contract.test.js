@@ -189,6 +189,44 @@ describe('validateLook rejects a broken look', () => {
  }
 });
 
+describe('validateLook rejects a missing or partial park', () => {
+ const park = look.park;
+ const withPark = (p) => ({ ...look, park: p });
+ // Each bad park and the field the error names: a park that is missing is read as empty, so the first field fails.
+ const broken = {
+  'no park': [undefined, /park\.jumps\.takeoff\.lit/],
+  'a jump surface without a tone': [{ ...park, jumps: { ...park.jumps, table: { lit: '#fff', mid: '#888' } } },
+   /park\.jumps\.table\.shade/],
+  'jumps without a surface': [{ ...park, jumps: { ...park.jumps, sidewall: undefined } }, /park\.jumps\.sidewall\.lit/],
+  'no dye': [{ ...park, dye: undefined }, /park\.dye\.lip\.colour/],
+  'a dye line without its halo': [{ ...park, dye: { ...park.dye, knuckle: { ...park.dye.knuckle, halo: 'x' } } },
+   /park\.dye\.knuckle\.halo/],
+  'a dye width of zero for one class': [{
+   ...park, dye: { ...park.dye, lip: { ...park.dye.lip, widthByClassM: { ...park.dye.lip.widthByClassM, XL: 0 } } },
+  }, /park\.dye\.lip\.widthByClassM\.XL must be > 0/],
+  'a dye line without widths': [{ ...park, dye: { ...park.dye, lip: { ...park.dye.lip, widthByClassM: undefined } } },
+   /park\.dye\.lip\.widthByClassM\.S/],
+  'a rail without a tube': [{ ...park, rail: { ...park.rail, tube: undefined } }, /park\.rail\.tube\.colour/],
+  'a tube without tape': [{ ...park, rail: { ...park.rail, tube: { ...park.rail.tube, tape: undefined } } },
+   /park\.rail\.tube\.tape\.colour/],
+  'a tube of no diameter': [{
+   ...park, rail: { ...park.rail, tube: { ...park.rail.tube, diameterM: { standard: 0 } } },
+  }, /park\.rail\.tube\.diameterM must be > 0/],
+  'a box without legs': [{ ...park, box: { ...park.box, legs: undefined } }, /park rail and box legs and bases/],
+  'a rail without a base': [{ ...park, rail: { ...park.rail, base: undefined } }, /park rail and box legs and bases/],
+  'a box without a top': [{ ...park, box: { ...park.box, top: undefined } }, /park\.box\.top needs colour and edge/],
+  'a box side without its end': [{ ...park, box: { ...park.box, side: { ...park.box.side, end: undefined } } },
+   /park\.box\.side needs colour, shade and end/],
+  'a piste pole without a height': [{ ...park, pistePole: { topM: 1 } }, /park\.pistePole needs heightM and topM/],
+ };
+ it('the Hanga look has every park field the cases below take one from', () => {
+  assert.equal(validateLook(withPark(park)).park, park);
+ });
+ for (const [what, [bad, message]] of Object.entries(broken)) {
+  it(what, () => assert.throws(() => validateLook(withPark(bad)), message));
+ }
+});
+
 describe('the game uses the look', () => {
  it('sets the Look\'s UI tokens as CSS custom properties at start-up', async () => {
   const g = await load();
