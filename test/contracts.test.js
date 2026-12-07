@@ -14,6 +14,7 @@ import { createInput, pointerDown, pointerUp, keyDown, keyUp, resetInput } from 
 import { jumpStep } from '../src/sim/jump.js';
 import { SIM_DT, JUMP_GRAVITY } from '../src/core/config.js';
 import { railCheck } from '../src/sim/grind.js';
+import { GRIND } from '../src/sim/tuning.js';
 import { createSpray } from '../src/sim/particles.js';
 import { createAnimInput, animInput } from '../src/sim/anim-input.js';
 import { DEFAULT_COURSE } from '../src/world/course.js';
@@ -121,6 +122,22 @@ describe('the park contract (docs/adr/0012-park-features.md)', () => {
   assert.deepEqual(checkAnimInput(a), []);
   assert.deepEqual(checkAnimInput({ ...a, grindStyle: 'boardslide' }), []);
   assert.deepEqual(checkAnimInput({ ...a, grindStyle: 3 }), ['grindStyle is not one of 5050, boardslide, lipslide']);
+ });
+
+ it('AnimInput grindLean, grindBalance and preload: 0 off a rail, the grind\'s lean and balance on one', () => {
+  const a = createAnimInput();
+  assert.deepEqual([a.grindLean, a.grindBalance, a.preload], [0, 0, 0]);
+  const rider = createRider();
+  const session = createSession();
+  rider.grind = { style: '5050', lean: -GRIND.MAX_LEAN / 2, balance: 0.3 }; // half a right lean, drifting left
+  animInput(rider, session, DEFAULT_COURSE, a);
+  assert.deepEqual([a.grindLean, a.grindBalance, a.preload], [-0.5, 0.3, 0]);
+  rider.grind = null;
+  animInput(rider, session, DEFAULT_COURSE, a);
+  assert.deepEqual([a.grindLean, a.grindBalance], [0, 0], 'back to 0 off the rail');
+  assert.deepEqual(checkAnimInput({ ...a, grindLean: undefined, grindBalance: 1.5, preload: -0.1 }), [
+   'grindLean is not a finite number', 'grindBalance is not in -1..1', 'preload is not in 0..1']);
+  assert.deepEqual(checkAnimInput({ ...a, grindLean: -1, grindBalance: 1, preload: 1 }), [], 'the ends are in range');
  });
 
  it('SimEvent grindStart and grindEnd: style and kinks are optional, typed when present', () => {
