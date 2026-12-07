@@ -19,7 +19,8 @@ import { load } from './harness.js';
 //    DOM, no game state) and the fps readout's arithmetic (view/fps-meter.js). lab.test.js alone imports the look
 //    lab's root (view/look/lab.js: the lab page, no game in it), and the track trail (view/track-trail.js) with the
 //    ribbon's pure parts (view/gl/track-ribbon.js).
-//    Only the harness imports the game's wiring (src/app.js); nothing imports main.js, view/, ui/, input/ or debug.js.
+//    Only the harness imports the game's wiring (src/app.js); nothing imports main.js, view/, input/ or debug.js, and
+//    from ui/ only trick-names.js (pure) and, for grind-names.test.js, hud.js.
 const RUN_ROOTS = new Set(['HANGA', 'RiderAnim', 'localStorage', 'Math', 'globalThis']);
 const PURE = new RegExp('^src/(core|world|sim)/|^src/input/input\\.js$|^src/view/look/(look|hanga)\\.js$' +
   '|^src/view/gl/(gl-projection|terrain-mesh|terrain-bake|detail-texture|snow-material|sky-material)\\.js$' +
@@ -27,11 +28,12 @@ const PURE = new RegExp('^src/(core|world|sim)/|^src/input/input\\.js$|^src/view
   // G7b: the rings of tiles, what a tile holds and the shader text that reads them (no GL, no DOM, no game state)
   '|^src/view/gl/(tile-bake|tile-rings|tile-textures)\\.js$' +
   '|^src/view/colour-map\\.js$' + // E2: paintTrees takes a context and a tree list (pure)
-  '|^src/view/fps-meter\\.js$' +
+  '|^src/view/fps-meter\\.js$|^src/ui/trick-names\\.js$' + // R3: trick-names.js is string functions, no DOM
   '|^src/view/paint-window\\.js$|^src/view/piste-poles\\.js$' + // C4b: real maps' paint window and edge poles (pure)
   // T1: the equipment's track ring and the ribbon's look and shader text (pure: no GL, no DOM, no game state)
   '|^src/view/track-trail\\.js$|^src/view/gl/track-ribbon\\.js$');
-const ONLY_FOR = { 'src/view/look/lab.js': 'lab.test.js' };
+// R3: hud.js's popupText and subscribeHud take a bus and a hud object (no DOM, no game state): grind-names calls them.
+const ONLY_FOR = { 'src/view/look/lab.js': 'lab.test.js', 'src/ui/hud.js': 'grind-names.test.js' };
 const HARNESS_ONLY = new Set(['src/app.js']);
 
 // ---- a tiny scanner for JavaScript source: enough for this game script and the tests, no parser package ----
