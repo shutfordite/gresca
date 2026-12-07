@@ -81,6 +81,7 @@ const env = Object.freeze({
  },
  cam: query('cam'), // ?cam=<id>: the camera mode to start in (A, B or C)
  showFps: query('fps') === '1',
+ ollie: query('spike') === 'ollie2' ? 2 : query('spike') === 'ollie' ? 1 : 0, // spike: ollie preload A or B
  powderPose: query('spike') === 'powder-pose2' ? 2 : query('spike') === 'powder-pose' ? 1 : 0, // spike: deep powder pose A or B
  now: () => performance.now(),
  warn: (message) => console.warn(message),
