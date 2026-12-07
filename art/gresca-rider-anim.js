@@ -177,7 +177,11 @@ function copyInto(dst, src) {
  return dst;
 }
 /* The board's leading and trailing shoulder, elbow and hand (frozen, read only). */
-var BOARD_LEAD = Object.freeze([Object.freeze(['shF', 'shB']), Object.freeze(['elbF', 'elbB']), Object.freeze(['hanF', 'hanB'])]);
+var BOARD_LEAD = Object.freeze([
+ Object.freeze(['shF', 'shB']),
+ Object.freeze(['elbF', 'elbB']),
+ Object.freeze(['hanF', 'hanB']),
+]);
 var GRIND_STYLES = Object.freeze(['5050', 'boardslide', 'lipslide']);
 
 /* Absolute joints of a named spec pose, regular stance. */
@@ -322,9 +326,15 @@ RA.update = function (s, inp, dt) {
  pin.turn = s.turn;
  pin.goofy = false;
  var name = HANGA.poseFor(pin);
- if (name !== s.pose) { s.from = copyInto(s.fromJ || (s.fromJ = {}), s.poseJ); s.pose = name; s.t = 0; s.dur = HANGA.blendTime(name); }
+ if (name !== s.pose) {
+  s.from = copyInto(s.fromJ || (s.fromJ = {}), s.poseJ);
+  s.pose = name;
+  s.t = 0;
+  s.dur = HANGA.blendTime(name);
+ }
  s.t += dt;
- var bi, tgt = s.targets[name] || (s.targets[name] = RA.poseTarget(rig, name)), w = s.dur > 0 ? smooth(Math.min(1, s.t / s.dur)) : 1;
+ var bi, tgt = s.targets[name] || (s.targets[name] = RA.poseTarget(rig, name));
+ var w = s.dur > 0 ? smooth(Math.min(1, s.t / s.dur)) : 1;
  if (!s.from || w >= 1) { s.poseJ = tgt; s.from = null; }
  else {
   // blend into joints of the state's own (the cached targets are never written)
