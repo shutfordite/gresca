@@ -61,6 +61,7 @@ describe('scenes', () => {
   });
  }
 
+ // Over 1 s: two games and 24 scene run-ups, the least that shows forward and reversed orders agree.
  it('the same scene gives the same state every time, whatever scene came before', async () => {
   const a = await load();
   const b = await load();

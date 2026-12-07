@@ -49,6 +49,7 @@ function hudAfterGrind(rig, style, dist = 12) {
 }
 
 describe('the score popup names grinds', () => {
+ // Over 1 s: one game load and a real ride, the wiring the direct cases below skip.
  it('names a lined-up grind 50-50 with its length, on a board, from a ride', async () => {
   assert.match(await grind(), /^50-50 \d+ m$/);
  });
