@@ -26,7 +26,8 @@ const tileKey = (iu, iv) => (iu + KEY_OFFSET) * KEY_STRIDE + (iv + KEY_OFFSET);
  * A corridor layer for a map placed by frame (world/map-frame.js). o: {frame, refiners (optional list of (x, y) -> m,
  * the refinements the tiles hold: each must fade to 0 by the corridor's edge, because outside the tiles the layer is
  * 0), maxTiles (default DEFAULT_MAX_TILES)}. Returns {layer, markDisc(x, y, r), contains(x, y), prefetch(x, y),
- * buildSome(count), memberTiles(), stats()}: `layer` goes into Terrain.create({detail: layer}); the rest is for the loader.
+ * buildSome(count), memberTiles(), stats()}: `layer` goes into Terrain.create({detail: layer}); the rest is for
+ * the loader.
  * Memory: maxTiles * TILE_BYTES at most, plus 8 bytes per tile of the corridor for its key.
  */
 export function createCorridorLayer({ frame, refiners = [], maxTiles = DEFAULT_MAX_TILES }) {

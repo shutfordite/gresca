@@ -2,8 +2,9 @@
 // same world object the procedural maps give: the terrain layer stack, the MapFrame, the Course of the run, trees,
 // plus the map's sun, horizon and credits. Pure and without fetch or timers: loadMapSteps() is a generator that
 // yields progress between chunks, so the caller (C4b) decides when to run each (docs/adr/0006, 0010; R1, R5).
-// Memory (El Tarter, 7 x 7 km at 10 m): the heights 2 MB, the course under 0.2 MB, the corridor tiles at most 2 MB (all built at load: 1.5 MB),
-// the trees about 1 MB, the lookups 0.1 MB, the slope classes 0.5 MB: about 6.5 MB held, 10 MB at the peak decoding.
+// Memory (El Tarter, 7 x 7 km at 10 m): the heights 2 MB, the course under 0.2 MB, the corridor tiles at most 2 MB
+// (all built at load: 1.5 MB), the trees about 1 MB, the lookups 0.1 MB, the slope classes 0.5 MB: about 6.5 MB held,
+// 10 MB at the peak decoding.
 import { Terrain } from './terrain.js';
 import { createMapFrame } from './map-frame.js';
 import { Course, polylineCourseFromWorld } from './polyline-course.js';
@@ -73,7 +74,8 @@ function buildCourse(terrainFile, courseFile, terrain, base) {
  * refiners (a list of (x, y) -> m, extra corridor refinements; see corridor-layer.js), maxTiles (cache size) and
  * buildAtLoad (default true: the corridor's 2 m height tiles are built during the load, a few per chunk, so riding
  * never builds one; false leaves them to be built on demand).
- * The world: {id, name, frame, terrain, course, trees, treeCells, treeArr, corridor ({contains, prefetch, buildSome, stats}),
+ * The world: {id, name, frame, terrain, course, trees, treeCells, treeArr,
+ * corridor ({contains, prefetch, buildSome, stats}),
  * sky ({sun: {azimuthDeg, elevationDeg} compass deg, horizon, treeSet}), piste ({difficulty}), credits ([string]),
  * licence, warnings, slopes ({classAt(x, y): SLOPE_CLASS of the file's data, before and after: counts per class
  * and maxDeg, spikesRepaired}: slope-rules.js)}.

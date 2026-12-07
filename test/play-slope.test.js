@@ -122,8 +122,8 @@ describe('steepness', () => {
   for (let y = 2150; y <= 2230; y += 4) finish.push(rowSlope(play, y));
   finish.sort((a, b) => a - b);
   const median = finish[finish.length >> 1];
-  // Measured at grid column x=500 (this sample): the median is 34.8 deg, from the designed 33.4 deg (PITCH 0.66) plus the
-  // bicubic ground's ripple. 36 deg is the ceiling: the finish run is meant to be hard but not a cliff, under the
+  // Measured at grid column x=500 (this sample): the median is 34.8 deg, from the designed 33.4 deg (PITCH 0.66)
+  // plus the bicubic ground's ripple. 36 deg is the ceiling: the finish run is meant to be hard but not a cliff, under the
   // rocks' 38 deg (slope-rules.js STEEP_DEG, where the art spec starts drawing them) with 2 deg of margin.
   assert.ok(median >= 28 && median <= 36, 'the finish run is ' + median.toFixed(1));
  });
