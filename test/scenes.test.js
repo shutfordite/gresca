@@ -29,6 +29,7 @@ const EXPECT = {
  // bogged down in loose snow: the snow is deep (terrain.powder) and the equipment rides below its surface
  'powder-deep': (s) => s.rig === 'board' && s.snowDepth > 0.35 && s.sink > 0.3 && s.z === 0,
  'powder-deep-ski': (s) => s.rig === 'ski' && s.snowDepth > 0.35 && s.sink > 0.3 && s.z === 0,
+ 'behind-tree': (s) => s.rig === 'board' && s.speed > 2 && s.z === 0,
 };
 
 describe('scenes', () => {
