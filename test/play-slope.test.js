@@ -121,8 +121,8 @@ describe('steepness', () => {
   // The finish run's own slope is held on the centreline below: column 500 is 23 to 47 m beside the course there.
  });
 
- // The course runs 23 to 47 m off column 500 here, so the rider's slope is the one along the centreline. Round 3 measured
- // 22.4 deg median (13.0 to 26.6) because the run-out's cut (play-slope.js RUNOUTS) reached up to y 2120; the
+ // The course runs 23 to 47 m off column 500 here, so the rider's slope is the one along the centreline. Round 3
+ // measured 22.4 deg median (13.0 to 26.6) because the run-out's cut (play-slope.js RUNOUTS) reached up to y 2120; the
  // designed pitch is 33 deg (docs/ROADMAP.md, Decisions 8 Dec, item 4).
  const centreRows = (g, from, to) => {
   const c = g.raw.world.course;
@@ -144,7 +144,8 @@ describe('steepness', () => {
   const inBand = run.filter((v) => v >= 30 && v <= 36).length / run.length;
   assert.ok(inBand >= 0.7, 'most of the run is 30 to 36 deg: ' + inBand.toFixed(2));
   const outRun = centreRows(play, 2280, 2320);
-  assert.ok(outRun[outRun.length >> 1] < 20, 'a gentler run-out before the finish: ' + outRun[outRun.length >> 1].toFixed(1));
+  const outMedian = outRun[outRun.length >> 1];
+  assert.ok(outMedian < 20, 'a gentler run-out before the finish: ' + outMedian.toFixed(1));
  });
 
  it('the park keeps its 3 to 13 degree pitch along the centreline (median 6.8 deg)', () => {
