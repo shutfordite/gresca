@@ -11,13 +11,14 @@ const ROOT = new URL('..', import.meta.url).pathname;
 const traces = TRACE_ORDER.map(loadTrace);
 
 describe('bench statistics', () => {
-  it('summarises mean, median, p95 and max', () => {
+  it('summarises mean, median, p95, p99 and max', () => {
     const s = summarize([5, 1, 3, 2, 4]);
     assert.equal(s.mean, 3);
     assert.equal(s.median, 3);
     assert.equal(s.max, 5);
     assert.equal(summarize([1, 2, 3, 4]).median, 2.5);
     assert.equal(summarize(Array.from({ length: 100 }, (_, i) => i + 1)).p95, 96);
+    assert.equal(summarize(Array.from({ length: 1000 }, (_, i) => i + 1)).p99, 991);
   });
 
   it('timer laps add up the time since start() per stage', () => {
