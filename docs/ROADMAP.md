@@ -254,7 +254,8 @@ owner gives overall feedback then. Spikes still go into rounds, and the coordina
 2. **Deep powder pose: B, the stronger one** (coordinator): the rider is small on an iPad, and the point of the pose is
    to read as sunk in deep snow; A is half as strong. S3 makes B the pose and removes the spike.
 3. **`CRASH_IMPACT` 26 → 15 m/s** (coordinator, the Round 1 proposal): 26 forgives a 22 m drop to flat, which makes
-   landings meaningless; 15 (about 11 m) still forgives every park jump landed on its landing. S2, with the K tests.
+   landings meaningless; 15 (about 7.5 m onto the flat, sqrt(30 h); corrected in Round 4, first written as 11 m) still
+   forgives every park jump landed on its landing. S2, with the K tests.
 4. **The play mountain's finish run is steepened to its designed 33° along the course** (coordinator): it measures
    about 22° on the centreline (Round 3), the likely cause of "looks flat". The park's 3–13° pitch stays. S5.
 5. **Kept as built** (coordinator), none reopened without new feedback: handling after H2 (`edgeRate`,
@@ -263,6 +264,19 @@ owner gives overall feedback then. Spikes still go into rounds, and the coordina
    (ski slides, no "Box" prefix); "Double front flip"; El Tarter whole (watch frame time as G6 and G8 land).
 6. **Landmarks (G5): kept, no "PAS DE LA CASA" label** (coordinator): text painted on the snow doesn't fit the 3D
    view, and the menu names the map. The painted rail and house shadows come back with the GPU's cast shadows (Debt).
+
+## Decisions (coordinator, 8 Dec, Round 4)
+Delegated verdicts (Decisions 8 Dec, Round 3); the owner can overrule any of them from the Round 4 PR.
+1. **G6: the rider and spray drawn in the WebGL scene is the game** (no `?rider=2d` kept). GPU shots against main
+   differ only at spray edges (at most 25 levels in under 1500 pixels) and the rider sits where it did; the 2D layer
+   over the WebGL canvas is gone, and trees, kickers and rails in front now hide the rider. The quad sits 3 m nearer
+   the camera than the rider (`DEPTH_BIAS_M`) so the board and powder mound stay over the snow: something less than
+   3 m in front of the rider will not hide it. The texture upload (about 0.7 ms a frame in software WebGL) is to be
+   measured on the iPad.
+2. **The finish run-out moves down and narrows** (y 2300, half width 38 m): the old one's tail was what flattened the
+   run to 22°. Top speed on the finish rises from about 39 to 44 m/s; the slow-down before the line is the place to
+   watch.
+3. **TH4 keeps camera look-back checks in modes A and C only:** the swing reads no mode value (QA, Round 4).
 
 ## K: a real snow park (next to take, owner 26 Nov)
 Today a kicker is a launch zone (`Course.kickerAt`) with a speed gain, stamped as a bump on the procedural maps only;
