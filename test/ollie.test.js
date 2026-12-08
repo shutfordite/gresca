@@ -42,7 +42,8 @@ function start(w, y = 10, speed = 5) {
 }
 
 // Holds the jump for heldS (s), then lets go and rides until the first step in the air; returns the pop (m/s up
-// at take-off, the first airborne vz plus one step of gravity) and the preload read through AnimInput at each hold step.
+// at take-off, the first airborne vz plus one step of gravity) and the preload read through AnimInput at each
+// step.
 function pop(heldS) {
  const g = start(flatWorld());
  const out = createAnimInput();
@@ -72,7 +73,8 @@ describe('the ollie preload', () => {
   const short = pop(0.15).pop;
   const half = pop(0.2).pop;
   const long = pop(0.3).pop;
-  assert.ok(short > 0.6 * JUMP_SPEED && short < half && half < long && long < 1.15 * JUMP_SPEED, [short, half, long].join(' '));
+  assert.ok(short > 0.6 * JUMP_SPEED && short < half && half < long && long < 1.15 * JUMP_SPEED,
+   [short, half, long].join(' '));
   const expected = (s) => JUMP_SPEED * (OLLIE.POP_LO + (OLLIE.POP_HI - OLLIE.POP_LO) * s / OLLIE.FULL_S);
   assert.ok(Math.abs(half - expected(0.2)) < 0.1, `half hold ${half.toFixed(2)} vs ${expected(0.2).toFixed(2)}`);
  });

@@ -87,7 +87,8 @@ function fall(vz, g, dt) {
 }
 
 // The ollie (OLLIE, sim/tuning.js): on the snow, a jump request starts a preload that builds while input.jumpHeld; on
-// release it becomes an ollie (input.jump = 1) and the returned share of JUMP_SPEED. In the air the preload is dropped. Returns 1 otherwise.
+// release it becomes an ollie (input.jump = 1) and the returned share of JUMP_SPEED. In the air the preload is
+// dropped. Returns 1 otherwise.
 function preloadStep(rider, input, session, dt) {
  if (rider.z > 0 || rider.vz > 0) {
   session.preload = 0;

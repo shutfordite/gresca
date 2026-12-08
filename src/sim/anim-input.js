@@ -42,7 +42,8 @@ function isApproaching(course, s, d, x, y) {
 }
 
 // True when (x, y) is within APPROACH_M before the park jump's lip along its takeoff line, inside its takeoff width.
-// (A zero-length line gives NaN, which is never before it.) The line runs from the world point 0 (the takeoff's start) to point 1 (the lip).
+// (A zero-length line gives NaN, which is never before it.) The line runs from the world point 0 (the takeoff's
+// start) to point 1 (the lip).
 function isBeforeLip(jump, x, y) {
  const [start, lip] = jump.world;
  const len = Math.hypot(lip.x - start.x, lip.y - start.y);
@@ -88,6 +89,7 @@ export function animInput(rider, session, course, out) {
  out.grindBalance = rider.grind ? rider.grind.balance : 0;
  out.preload = session.preload; // the ollie's crouch, 0..1
  const p = course.project(rider.x, rider.y, out.where);
- out.approach = speed > APPROACH_SPEED && isApproaching(course, p.s, p.d, rider.x, rider.y); // the view adds "on the snow"
+ // the view adds "on the snow"
+ out.approach = speed > APPROACH_SPEED && isApproaching(course, p.s, p.d, rider.x, rider.y);
  return out;
 }
