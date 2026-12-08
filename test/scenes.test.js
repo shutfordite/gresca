@@ -3,6 +3,7 @@
 // paused and deterministic.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { createWorld, buildWorld } from '../src/world/build.js';
 import { load } from './harness.js';
 
 const NAMES = ['ride-board', 'ride-ski', 'carve-board', 'carve-ski', 'brake',
@@ -10,6 +11,11 @@ const NAMES = ['ride-board', 'ride-ski', 'carve-board', 'carve-ski', 'brake',
  'grind-boardslide', 'grind-lipslide', 'powder-deep', 'powder-deep-ski', 'behind-tree'];
 // on the play mountain's park (map 'play')
 const PARK_NAMES = ['park-jump-m', 'park-rail-kink', 'park-rail-second-seg', 'park-box'];
+// The play mountain's park features, to check what a park scene picked by its kind and shape (the façade's course
+// has no features; rail and jump order is the same at any rotation).
+const playWorld = createWorld({ rotationRad: 0, map: 'play' });
+buildWorld(playWorld);
+const FEATURES = playWorld.course.features;
 const ROTATIONS = [0, 37]; // deg: the default placement and an arbitrary one (always checked, with npm test alone)
 
 // What each scene must show, as a check of the façade's state().
@@ -132,17 +138,24 @@ describe('scenes', () => {
   assert.ok(jump.s.z === 0 && jump.s.speed > 15, 'on the snow at about the M jump\'s design speed: ' + jump.s.speed);
   assert.ok(jump.p.s > 875 && jump.p.s < 884, 'between 0 and 9 m before the first M lip (s 884 m): ' + jump.p.s);
   assert.ok(Math.abs(jump.p.d) < 0.5, 'on the jump\'s line (d 0): ' + jump.p.d);
+  const lip = FEATURES.jumps.find((j) => j.s >= jump.p.s); // the jump the rider faces
+  assert.equal(lip.size, 'm', 'faces an M jump');
   const kink = where('park-rail-kink');
   assert.ok(kink.s.grinding && kink.s.grind.feature, 'grinding a park feature');
   assert.equal(kink.s.grind.seg, 0, 'on its first segment');
+  const kinked = FEATURES.rails[kink.s.grind.rail];
+  assert.deepEqual([kinked.profile, kinked.points.length], ['rail', 4], 'a rail with three segments');
   assert.equal(kink.s.grind.kinks, 0, 'before its first kink');
   const second = where('park-rail-second-seg');
   assert.ok(second.s.grinding && second.s.grind.feature, 'grinding on the second segment');
   assert.equal(second.s.grind.rail, kink.s.grind.rail, 'the same rail');
   assert.equal(second.s.grind.seg, 1, 'on the second segment');
+  assert.deepEqual([FEATURES.rails[second.s.grind.rail].profile, FEATURES.rails[second.s.grind.rail].points.length],
+   ['rail', 4], 'a rail with three segments');
   const box = where('park-box');
   assert.ok(box.s.grinding && box.s.grind.feature, 'grinding a park feature');
-  assert.notEqual(box.s.grind.rail, kink.s.grind.rail, 'not the kinked rail');
+  assert.equal(FEATURES.rails[box.s.grind.rail].profile, 'box', 'a box, not a rail');
+  assert.equal(FEATURES.rails[box.s.grind.rail].points.length, 2, 'a straight one');
   assert.equal(box.s.grind.seg, 0, 'on its only segment');
  });
 });
