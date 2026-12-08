@@ -85,44 +85,24 @@ Updated 7 Dec 2026, round/3 (Round 3 PR), on main after #108. Only the coordinat
 | **Round 3** (7 Dec): Shared AnimInput `grindLean`, `grindBalance`, `preload` and park scenes (`park-jump-m`, `park-rail-kink`, `park-box`); **G5** the play mountain's lift, village and finish as GPU meshes, no colour map or canvas in GPU mode (play mountain GPU 13.65 → 4.02 MB); S5 corridor tiles built at load (311 tiles, 1.5 MB; no builds while riding); S3 grind lean from `AnimInput`, the preload crouch, `RA.update` garbage 8.1 → 0.9 KB a frame; S2 spike `?spike=ollie` / `ollie2` (hold to preload); TH3 test-health (`scenes` 17 → 7 s, `src/ui` branches back to 97%) | Round 3 PR |
 
 ## In progress
-Round 3 PR, waiting on the owner's iPad session and merge. Round 1 and 2 verdicts are still open too (rows below).
+Round 3 PR, waiting on the owner's merge. Its verdicts are decided (`docs/ROADMAP.md`, "Decisions 8 Dec").
 
 ## Next, in order
 - **Round 4 test-health (QA, TH4):** `air-controls.test.js` one game per describe with `place()` or a reset between
   cases (the two 4-case loops too), every assertion kept; then `tap-rider`, `camera-follows-mode` look-back in two
   modes, `timestep` at 30 and 144 fps.
-- S2: the ollie preload for real once the owner picks A, B or neither (tests then); K-tuning after the owner rides the
-  park (pitch, `CRASH_IMPACT`, balance drift); the approach crouch before park jumps (`AnimInput.approach` reads only
-  `course.kickers`).
-- S3: the deep powder pose for real once the owner picks A or B; K5 pose changes and the preload crouch depth from
-  the owner's verdict.
+- S2: **ollie A for real** (tests, the flag and B removed); **`CRASH_IMPACT` 15 m/s** with the K tests; the
+  approach crouch before park jumps (`AnimInput.approach` reads only `course.kickers`).
+- S3: **deep powder pose B for real** (the spike removed; a deep-powder scene for shots, Shared).
 - S4: **G6** the rider and spray on the GPU; **G8** bakes in a worker (S4, S5; C4c's slope rules go there too); V1's
   environment look in game; F1 rider scale per camera mode; E4; the G5 landmarks from the owner's verdict.
-- S5: the play mountain's finish run measures about 22° along the course centreline (designed 33°; the steep ground
-  is 23–47 m off the run): check against the park ride and the "looks flat" feedback.
+- S5: **the play mountain's finish run steepened to its designed 33° along the course** (it measures about 22° on the
+  centreline; the steep ground is 23–47 m off the run). The park's 3–13° stays.
 - TD (time of day) after K; U (street) after K, G7 and TD0.
 
 ## Waiting on the owner
-Verdicts and one-tap jobs only; everything else is the agents'. The coordinator raises these in the daily try list.
-
-| What | How | Since |
-|---|---|---|
-| **Handling feel** (H2): the 27 Nov feedback said steering is too sensitive (before H2 landed). Still? Is the brake's stopping distance right? | Ride the main preview. One number per answer: `RIGS.*.edgeRate` (sensitivity), `BRAKE.SKID_DECEL` (stop) | 27 Nov |
-| **Powder look** (H3): do light and deep powder read as different snow; the sunk rider and the plume? | Same ride, off the piste | 27 Nov |
-| **Àliga as a ride** (C4b, #79, #82, #102): speed, the view from the start, load time (now in parallel); do the edge poles make it easy to follow (20 m apart)? | Main preview: pick El Tarter · Àliga in the menu | 27 Nov |
-| **Map picker** (#99): does it read well; is one-tap Credits OK? Pause, rotate and app-switch keep the frozen frame (#101)? | Main preview | 27 Nov |
-| **Camera modes** (CV2, CV3): do B and C frame well; is the rider tap easy to hit with no accidental switches? Which mode is the default? | Main preview, tap the rider | 27 Nov |
-| **The park** (K1–K3, Round 1): the gentle park pitch (3–13°, steep finish only; owner chose "ride it as built first"); jumps land soft at their run-in speed?; hard landings' speed cost and `CRASH_IMPACT` (26 m/s now, about a 22 m drop to flat; proposal 15); grind balance drift and drop-off (a held steer drops you in about 1 s); rails and boxes still drawn plain until K4 | Round 1 preview, ride the play mountain top to bottom | 28 Nov |
-| **El Tarter's dawn light** (decision 6, Round 1): sun and shadows from 110° | Round 1 preview, El Tarter · Àliga | 28 Nov |
-| **Park palette** (spec v1.6, K4a): lip and knuckle lines, takeoff and landing snow, box colours, the deeper yellow pole | The board `docs/art/v1.6/park.png` on `round/1` | 28 Nov |
-| **Deep powder pose** (spike, Round 1): A `?spike=powder-pose` or B `?spike=powder-pose2`, or neither | Round 1 preview, slow through deep off-piste snow | 28 Nov |
-| **Trick name wording**: "Double front flip" (kept) or "Double frontflip" | Round 1 preview, land a flip | 28 Nov |
-| **El Tarter whole** (G7b, Round 2): ride off the run in any direction; smooth, no hitches far off-piste? fps against main (headless software GL measured about 15% slower frames; the iPad decides). The snow is now sunlit | Round 2 preview, `?map=el-tarter` | 7 Dec |
-| **Park look in game** (K4, Round 2): the warm takeoff tint, sidewall darkness, dye line widths, rails and boxes, the deeper yellow pole | Round 2 preview, play mountain | 7 Dec |
-| **Grind poses** (K5, Round 2): 50-50, boardslide and lipslide (board and skis), the wobble before a drop | Round 2 preview, the jib | 7 Dec |
-| **Grind names** (K6, Round 2): ski names "Straight slide", "Frontside slide", "Blindside slide"; boxes read like rails (no "Box" prefix) | Round 2 preview | 7 Dec |
-| **Ollie preload** (S2 spike, Round 3): A `?spike=ollie` (full in 0.35 s) or B `?spike=ollie2` (0.6 s), or neither; a tap stays today's ollie. In B a medium hold pops a little under a tap. Is the crouch (0.12 m) deep enough? | Round 3 preview, hold jump on flat snow and into a park lip | 7 Dec |
-| **Landmarks on the GPU** (G5, Round 3): the finish arch and banner, the village houses (plain boxes from the run), the lift. The painted rail and house shadows, tree-crown discs and the "PAS DE LA CASA" label are gone: bring the label back? | Round 3 preview, play mountain to the finish | 7 Dec |
+Nothing. On 8 Dec the owner picked ollie A and handed the other verdicts to the coordinator until the end of the
+roadmap (`docs/ROADMAP.md`, "Decisions 8 Dec"); the owner gives overall feedback then. One-tap jobs still go here.
 
 ## Debt
 Known issues and review notes left for later. Each stream's next package clears one of its rows or says why not in
