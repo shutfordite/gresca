@@ -51,6 +51,10 @@ iPad's 3.9 million pixels a frame.
   previous sample, so a segment break needs no flag) that the GPU reads as an instanced buffer (512 KiB of GPU memory too) and draws draped on the height texture. Only samples added since the
   last frame are uploaded. The aux texture's track channel is no longer shaded.
 - Two canvases are composited each frame; the GL one has no alpha and no MSAA (2x device pixels instead).
+  Since G6 (Dec 2026) the rider and the spray are in the GL scene too (`gl/rider-sprite.js`: the 2D rider drawing on
+  a texture on a quad at the rider's depth; `gl/spray-mesh.js`: one instanced draw), so in GPU mode the 2D canvas
+  stays empty (the input target, the `?fps=1` readout and the CPU fallback after a lost context): the GL canvas is
+  the one picture.
 - Trees (E3a) are one instanced mesh on the GL canvas (`gl/tree-mesh.js`: one draw call, 44 triangles a tree, the
   trees in view copied to the front of a preallocated instance buffer each frame), depth-tested against the terrain,
   so no horizon pass runs and the 2D canvas draws no trees. About 0.4 MiB of GPU buffers for 8600 trees, counted in

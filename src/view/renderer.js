@@ -1,11 +1,12 @@
 // Which terrain renderer draws: the GPU terrain (the default) or, with ?renderer=cpu or no WebGL2, the CPU raycaster.
-import { draw, drawSprites } from './draw.js';
+import { draw } from './draw.js';
 import { GL_STAGE } from './view-state.js';
+import { sprayPool } from '../sim/particles.js';
 import { createGlTerrain } from './gl/gl-renderer.js';
 import { guardContext } from './gl/context-loss.js';
 import { ensureColourMap } from './colour-map.js';
 
-// The GL canvas's context: no alpha (the 2D canvas over it carries the sprites), no MSAA (2x device pixels instead),
+// The GL canvas's context: no alpha (it is the picture; the 2D canvas over it is empty in GPU mode), no MSAA (2x device pixels instead),
 // a stencil (the ski track darkens each pixel once).
 const GL_ATTRIBUTES = Object.freeze({ alpha: false, antialias: false, depth: true, stencil: true,
  powerPreference: 'high-performance' });
@@ -21,19 +22,28 @@ function placeUnder(canvas, screen) {
  screen.parentNode.insertBefore(canvas, screen);
 }
 
-// One frame with the GPU terrain: terrain, sky, trees and park on the GL canvas (depth-tested against the terrain:
-// no horizon pass), then the spray and rider on the cleared screen canvas (as draw() draws them).
+// One frame with the GPU terrain: the spray's instances and the rider's texture made ready, then terrain, sky, trees,
+// park, spray and rider in one GL render (depth-tested: a tree in front hides the rider). Nothing is drawn on the
+// screen canvas: it is cleared once after the CPU drew on it (a lost context, the ?fps=1 readout) and left empty.
 function drawWithGl(gpu, view, scene, dt) {
  const timer = view.timer;
+ if (timer !== null) timer.lap(GL_STAGE.TREES); // the trees are on the GPU: nothing to do
+ gpu.spray.update(view, scene, sprayPool(scene.spray));
+ if (timer !== null) timer.lap(GL_STAGE.SPRITES);
+ gpu.rider.update(view, scene, dt);
+ if (timer !== null) timer.lap(GL_STAGE.RIDER);
  gpu.render(view, scene);
  if (timer !== null) timer.lap(GL_STAGE.GL);
- scene.ctx.clearRect(0, 0, view.W, view.Hh);
- drawSprites(view, scene, dt, true);
+ if (view.overlayDirty) {
+  scene.ctx.clearRect(0, 0, view.W, view.Hh);
+  view.overlayDirty = false;
+ }
 }
 
 // The CPU raycaster, building the colour map first if the GPU terrain left it for later (a real map, ADR 0015).
 function drawCpu(view, scene, dt) {
  ensureColourMap(view);
+ view.overlayDirty = true; // the GPU, when it draws again, clears what this left on the screen canvas
  draw(view, scene, dt);
 }
 

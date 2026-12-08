@@ -30,3 +30,9 @@ test('a scene fails on a CPU fallback, a lost context or a page error', () => {
  assert.match(judgeScene({ renderer: { ...gl, losses: 1 }, errors: [], pixels: drawn })[0], /lost the WebGL context/);
  assert.match(judgeScene({ renderer: gl, errors: ['boom'], pixels: drawn })[0], /page error: boom/);
 });
+
+test('a scene fails when the 2D canvas over the GPU has anything drawn on it (G6: one picture, the GL one)', () => {
+ const gl = { name: 'gl', fallback: null, losses: 0 };
+ assert.deepEqual(judgeScene({ renderer: gl, errors: [], pixels: drawn, overlayInk: 0 }), []);
+ assert.match(judgeScene({ renderer: gl, errors: [], pixels: drawn, overlayInk: 1160 })[0], /2D canvas .* 1160 drawn/);
+});

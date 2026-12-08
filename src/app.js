@@ -250,6 +250,7 @@ export function createGame(env) {
   if (fps) {
    tickFps(fps, clock.dt, env.now() - t0, view.renderer.name);
    drawFps(ui.ctx, fps, look, view.Hh);
+   view.overlayDirty = true; // the GPU renderer clears the screen canvas before the next readout
   }
  }
 

@@ -12,11 +12,17 @@ import { SKY_VERTEX, SKY_FRAGMENT, skyLook } from './sky-material.js';
 import { sunDisc } from '../sky.js';
 import { createTreeMesh, treeLook } from './tree-mesh.js';
 import { createParkMesh } from './park-mesh.js';
+import { createRiderSprite } from './rider-sprite.js';
+import { createSprayMesh } from './spray-mesh.js';
 import { sunVisibilityGrid } from './sun-visibility.js';
 import { checkTextureBudget, addGpuBytes, terrainTextureBytes } from './gl-budget.js';
 import { CAM_MODES } from '../../core/config.js';
 
 const MAX_ANISOTROPY = 8; // the detail texture's anisotropic filtering, at most (grazing views of the ripples)
+// The spray and then the rider draw after everything else (transparent, over the depth the terrain, trees and park
+// wrote): the rider over its own spray, as the 2D overlay drew them.
+const SPRAY_ORDER = 100;
+const RIDER_ORDER = 101;
 
 // The tiling ripple and crust texture (detail-texture.js), mipmapped.
 function detailTexture(THREE, renderer) {
@@ -143,7 +149,8 @@ function addSky(THREE, glScene, look) {
  * (terrainTextureBytes plus the
  * rings' CPU scratch and the trees' and the park's buffers), rings {now, spread: tiles baked}, restore() (re-bakes
  * the rings after a lost context), trees {drawCalls, trianglesPerTree, drawn, triangles: this frame's}, park
- * {drawCalls, triangles, kickers, rails, flags, drawn: features drawn this frame}}; render bakes the tiles the camera
+ * {drawCalls, triangles, kickers, rails, flags, drawn: features drawn this frame}, spray (spray-mesh.js: update
+ * before render), rider (rider-sprite.js: update before render)}; render bakes the tiles the camera
  * needs and draws the terrain, sky and trees for the camera updateCamera() set, at the screen canvas's size (view.W
  * × view.Hh px). Throws if the GPU cannot hold the textures or they are over GL_TEXTURE_BUDGET_MB.
  * THREE: the three.js module (env.THREE).
@@ -182,6 +189,8 @@ export function createGlTerrain(THREE, gl, canvas, view, scene) {
  const parkStats = { drawCalls: park.drawCalls, triangles: park.triangles, kickers: park.counts.kickers,
   rails: park.counts.rails, flags: park.counts.flags, drawn: 0 };
  const sky = addSky(THREE, glScene, scene.look);
+ const spray = createSprayMesh(THREE, glScene, scene.look, SPRAY_ORDER);
+ const rider = createRiderSprite(THREE, glScene, canvas.ownerDocument, RIDER_ORDER);
  const unused = new THREE.Camera(); // three.js wants one; the shaders project for themselves
  const proj = createProjection();
  const at = { u: 0, v: 0 };
@@ -221,8 +230,10 @@ export function createGlTerrain(THREE, gl, canvas, view, scene) {
   render,
   restore: rings.invalidate,
   rings: rings.stats,
-  bytes: addGpuBytes(addGpuBytes(bytes, trees.bytes), park.bytes),
+  bytes: addGpuBytes(addGpuBytes(addGpuBytes(bytes, trees.bytes), park.bytes), spray.bytes),
   trees: treeStats,
+  spray,
+  rider,
   park: parkStats,
  };
 }

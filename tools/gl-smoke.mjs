@@ -13,8 +13,8 @@ import { judgeScene } from './gl-smoke-check.mjs';
 const ROOT = path.join(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'shots', 'gl');
 const VIEWPORT = { width: 410, height: 590 }; // CSS px: half an iPad, to keep software WebGL quick
-// scenes from src/scenes.js (lit terrain, trees, rider and shadow), and MAP_SCENES
-const GL_SCENES = ['carve-board', 'carve-ski', 'el-tarter-wide'];
+// scenes from src/scenes.js (lit terrain, trees, rider and shadow; behind-tree: a tree hides the rider), and MAP_SCENES
+const GL_SCENES = ['carve-board', 'carve-ski', 'behind-tree', 'el-tarter-wide'];
 // Real-map scenes: a map, where to put the rider (Gresca.place: s, d m on the course) and the camera mode. On El
 // Tarter, 900 m across from s 600 is 400 m outside the CPU's 1000 x 2450 m paint window (ADR 0015, G7b), on a lit
 // slope; the high camera (C) looks furthest.
@@ -61,7 +61,12 @@ async function check(browser, base, scene) {
    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
    pixels = Array.from(buf.filter((_, i) => i % 64 < 4)); // every 16th pixel is plenty to judge
   }
-  return { renderer, pixels };
+  // pixels drawn on the 2D screen canvas over the GL one (none: the rider and spray are in the GL scene)
+  const screen = document.getElementById('c');
+  const ink = screen.getContext('2d').getImageData(0, 0, screen.width, screen.height).data;
+  let overlayInk = 0;
+  for (let i = 3; i < ink.length; i += 4) if (ink[i] !== 0) overlayInk++;
+  return { renderer, pixels, overlayInk };
  }, [real ? MAP_FRAMES : FRAMES, FRAME_DT_S, real ? real.place : null]);
  const file = path.join(OUT, `${scene}.png`);
  await page.screenshot({ path: file });

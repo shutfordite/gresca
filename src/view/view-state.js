@@ -28,15 +28,15 @@ export const STAGE = Object.freeze({
 
 /**
  * The stages of a frame with the GPU terrain (?renderer=gl, renderer.js), in the order they run: STAGE's camera,
- * then gl (terrain, sky and the GPU trees) in place of the raycast, sky and blit, then STAGE's trees (empty: the
- * trees are on the GPU), sprites and rider.
+ * trees (empty: the trees are on the GPU), sprites (the spray's instances) and rider (its animation and its texture
+ * drawn), then gl (terrain, sky, trees, park, spray and rider submitted) in place of the raycast, sky and blit.
  */
 export const GL_STAGE = Object.freeze({
  CAMERA: STAGE.CAMERA,
- GL: 'gl',           // the GPU terrain and sky submitted (the GPU's own time is not in it: a flush measures that)
  TREES: STAGE.TREES,
  SPRITES: STAGE.SPRITES,
  RIDER: STAGE.RIDER,
+ GL: 'gl',           // the GPU scene submitted (the GPU's own time is not in it: a flush measures that)
 });
 
 /**
@@ -60,6 +60,7 @@ export function createView(doc, look) {
   Hh: 0,
   cssW: 0,
   doc, // the page's document, for the colour map's canvas when the CPU raycaster first needs it
+  overlayDirty: true, // something is drawn on the screen canvas that the GPU renderer must clear (renderer.js)
   map: null, // the W0 × H0 colour map canvas, made by buildColourMap (CPU only: the GPU terrain makes none)
   mx: null,
   col: null,
