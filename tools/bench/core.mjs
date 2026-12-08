@@ -61,15 +61,16 @@ export function createTimer(now, stages) {
   return timer;
 }
 
-/** {mean, median, p95, max} (same unit as the samples) of an array of numbers. */
+/** {mean, median, p95, p99, max} (same unit as the samples) of an array of numbers. */
 export function summarize(samples) {
   const s = Float64Array.from(samples).sort();
   const n = s.length;
-  if (n === 0) return { mean: 0, median: 0, p95: 0, max: 0 };
+  if (n === 0) return { mean: 0, median: 0, p95: 0, p99: 0, max: 0 };
   let sum = 0;
   for (let i = 0; i < n; i++) sum += s[i];
   const at = (q) => s[Math.min(n - 1, Math.floor(q * n))];
-  return { mean: sum / n, median: n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2, p95: at(0.95), max: s[n - 1] };
+  return { mean: sum / n, median: n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2, p95: at(0.95),
+    p99: at(0.99), max: s[n - 1] };
 }
 
 /**
@@ -79,7 +80,7 @@ export function summarize(samples) {
  * grows, is reported as allocKB, a lower bound as a collection hides some), after (i) (optional: called after each
  * frame's timing, not timed: tools/bench/digest.mjs hashes the picture with it), keepFrames (also return every
  * frame's total)}. Returns {frames, skipped, first (the very
- * first frame, ms), stages: {name: {mean, median, p95, max}} in ms, with 'hud' (what is left of the frame after
+ * first frame, ms), stages: {name: {mean, median, p95, p99, max}} in ms, with 'hud' (what is left of the frame after
  * the stages: the HUD), 'flush' when given and 'total'; allocKB (KB allocated per frame, or null), slow: [{frame, total}] for frames over 4x the median}.
  */
 export function runPath(opts) {

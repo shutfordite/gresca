@@ -31,7 +31,8 @@ const BLEND_MAX_STEP = 140;   // 0..765, summed RGB step between two samples: sm
 const SNAP_M = 8;             // m, a jump no step could make: show the current state as it is
 const SHADOW_ALPHA = 0.55;    // opacity of the rider's shadow
 const TREE_NEAR_M = 3;        // m along the view, nearer trees are not drawn (sprites.js drops them too)
-const WIPEOUT_PIVOT = 0.9;    // rider-scale units above the feet the wipeout tumbles around
+/** Rider-scale units above the feet the wipeout tumbles around. */
+export const WIPEOUT_PIVOT = 0.9;
 
 /**
  * Sets view.drawn, the rider pose the view shows: m, m, m above the ground, and the alpha it was blended with.
@@ -99,22 +100,16 @@ export function draw(view, scene, dt) {
  drawSprites(view, scene, dt);
 }
 
-/**
- * Everything over the terrain, on the screen canvas: trees (hidden behind ridges by view.occ, filled by the raycast
- * or, with the GPU terrain, by gl/horizon.js), rails, flags, spray and the rider. Same scene and dt as draw().
- * objectsOnGpu: the GPU draws the trees (gl/tree-mesh.js) and the park, rails, flags and kickers (gl/park-mesh.js):
- * skip them here.
- */
-export function drawSprites(view, scene, dt, objectsOnGpu = false) {
+// Everything over the terrain, on the screen canvas: trees (hidden behind ridges by view.occ, filled by the raycast),
+// rails, flags, spray and the rider. Same scene and dt as draw(). The GPU terrain draws all of these itself (gl/).
+function drawSprites(view, scene, dt) {
  const { ctx, camera, terrain, look } = scene;
  const timer = view.timer;
- if (!objectsOnGpu) drawTrees(ctx, view, camera, terrain, look, scene.treeArr, view.lo.width);
+ drawTrees(ctx, view, camera, terrain, look, scene.treeArr, view.lo.width);
  if (timer !== null) timer.lap(STAGE.TREES);
- if (!objectsOnGpu) {
-  view.railsDrawn = drawRails(ctx, camera, terrain, scene.course, view, look.sprites);
-  view.flagsDrawn = drawFlags(ctx, camera, terrain, scene.course, view, scene.frame, look.sprites);
-  view.polesDrawn = drawPistePoles(ctx, camera, terrain, scene.course, view, scene.pistePoles, look.sprites);
- }
+ view.railsDrawn = drawRails(ctx, camera, terrain, scene.course, view, look.sprites);
+ view.flagsDrawn = drawFlags(ctx, camera, terrain, scene.course, view, scene.frame, look.sprites);
+ view.polesDrawn = drawPistePoles(ctx, camera, terrain, scene.course, view, scene.pistePoles, look.sprites);
  drawSpray(ctx, camera, terrain, view, sprayPool(scene.spray), look.sprites.spray);
  if (timer !== null) timer.lap(STAGE.SPRITES);
  drawRiderOnSnow(ctx, view, scene, view.groundM, dt);
@@ -397,21 +392,32 @@ function drawCollar(ctx, view, look, m, y, sink) {
  }
 }
 
-// The rider, small, in the lower third: its shadow on the snow, then the Hanga rider (tumbling in a wipeout).
-// gR: m, the ground under the rider.
-function drawRiderOnSnow(ctx, view, scene, gR, dt) {
+/** Canvas px per metre of the world at the rider's distance (the camera's back), for camera (view/camera.js). */
+export function riderMetrePx(camera) {
+ return camera.focalPx / camera.back * camera.pixelScale;
+}
+
+/** The canvas row (px from the top) of the rider's feet on the snow, gR m the ground under the rider. */
+export function riderFeetY(camera, gR) {
+ return ((camera.height - gR) / camera.back * camera.focalPx + camera.horizonPx - camera.pitchPx) * camera.pixelScale;
+}
+
+/**
+ * Steps the rider animation dt s and draws the rider on ctx with its feet on the snow at (x, y) canvas px: raised by
+ * the jump height (view.drawn.z), tumbling in a wipeout, cut at the snow line with its mound when sunk in powder, and
+ * with its shadow ellipse first when shadow is true. Saves and restores ctx's state.
+ */
+export function drawRiderAt(ctx, view, scene, dt, x, y, shadow) {
  const { camera, rider, look } = scene;
  const jz = view.drawn.z;
- const sc = camera.focalPx;
- const kx = camera.pixelScale;
- const mf = sc / camera.back * kx;
+ const mf = riderMetrePx(camera);
  const m = mf * RIDER_SCALE;
  const list = animTick(view, scene, dt);
  const shd = list[0];
  const ss = 1 / (1 + jz * 0.25);
  ctx.save();
- ctx.translate(view.W / 2, ((camera.height - gR) / camera.back * sc + camera.horizonPx - camera.pitchPx) * kx);
- if (view.renderer.name !== 'gl') { // the GPU terrain shades the rider's shadow itself (gl/rider-shadow.js)
+ ctx.translate(x, y);
+ if (shadow) {
   ctx.globalAlpha = SHADOW_ALPHA;
   ctx.fillStyle = look.colour(shd.colour);
   ctx.beginPath();
@@ -431,4 +437,10 @@ function drawRiderOnSnow(ctx, view, scene, gR, dt) {
  ctx.restore();
  if (line !== null) drawCollar(ctx, view, look, m, line, rider.sink);
  ctx.restore();
+}
+
+// The rider, small, in the lower third: its shadow on the snow, then the Hanga rider (the GPU terrain draws its own:
+// gl/rider-sprite.js, gl/rider-shadow.js). gR: m, the ground under the rider.
+function drawRiderOnSnow(ctx, view, scene, gR, dt) {
+ drawRiderAt(ctx, view, scene, dt, view.W / 2, riderFeetY(scene.camera, gR), true);
 }

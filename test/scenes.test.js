@@ -7,7 +7,7 @@ import { load } from './harness.js';
 
 const NAMES = ['ride-board', 'ride-ski', 'carve-board', 'carve-ski', 'brake',
  'switch-ski-left', 'switch-ski-right', 'kicker-air', 'flip', 'grind',
- 'grind-boardslide', 'grind-lipslide', 'powder-deep', 'powder-deep-ski'];
+ 'grind-boardslide', 'grind-lipslide', 'powder-deep', 'powder-deep-ski', 'behind-tree'];
 // on the play mountain's park (map 'play')
 const PARK_NAMES = ['park-jump-m', 'park-rail-kink', 'park-rail-second-seg', 'park-box'];
 const ROTATIONS = [0, 37]; // deg: the default placement and an arbitrary one (always checked, with npm test alone)

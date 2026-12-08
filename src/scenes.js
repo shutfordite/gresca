@@ -10,6 +10,10 @@ const SETTLE_FRAMES = 12; // frames drawn after the run-up, so the rider animati
 // The practice stretch of piste, empty of features (grid y 460..740, s about 470 to 760, AGENTS.md "Do not break"), and the first small kicker.
 const PRACTICE_S = 540; // m
 const SMALL_KICKER = 3; // index into course.kickers (a small one)
+// m along and across the test slope: in the trees right of the practice stretch, with a tree about 5.7 m in front of
+// the classic camera (A), on its line of sight to the rider
+const TREE_S = 632;
+const TREE_D = 47;
 const BIG_KICKER = 0;   // index into the big kickers (course.kickers filtered by big)
 // The play mountain's park (world/park/play-park.js, ADR 0012): the features a scene rides, picked by kind and shape
 // from course.features (the first match), never by index, so a layout change cannot silently move a scene.
@@ -67,6 +71,9 @@ export const SCENES = Object.freeze({
   'Snowboard riding straight in deep powder, bogged down: sunk to about knee height (the deep powder pose).'),
  'powder-deep-ski': scene('ski', POWDER_SPOT, 5, 0, [step({}, 0.8)],
   'Skis riding straight in deep powder, bogged down: sunk to about knee height (the deep powder pose).'),
+ 'behind-tree': scene('board', { s: TREE_S, d: TREE_D }, 4, 0, [step({}, 0.1)],
+  'Riding slowly in the trees right of the practice stretch, a tree between the camera and the rider (G6: on the' +
+  ' GPU the tree hides the rider).'),
  'park-jump-m': parkScene('board', { feature: 'mJump', back: 12 }, 17, [step({}, 0.2)],
   'Play mountain park: riding at an M jump at its design speed, about 9 m before the lip.'),
  'park-rail-kink': parkScene('board', { feature: 'kinkRail', t: 1 }, 8, [step({}, 0.3)],
