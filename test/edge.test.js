@@ -142,6 +142,15 @@ describe('sim/edge.js', () => {
   assert.equal(rider.edge, -EDGE.MAX_EDGE);
  });
 
+ it('sliding exactly across the equipment is not switch, however rounding signs the speed along it', () => {
+  // the widening gate reads the side of the slip from the sign of the speed along the equipment; a rider turned
+  // across its travel has about 0 of it, and a rotated map made that sign flip (the golden rotated ride at rest)
+  const slide = (along) => yawRate({ heading: 0, vx: along, vy: 0.02, edge: 0.5, yawRate: 0 }, 0, RIGS.board);
+  assert.equal(slide(1e-12), slide(-1e-12));
+  const wide = (along) => yawRate({ heading: 0, vx: along, vy: -2, edge: 0.5, yawRate: 0 }, 0, RIGS.board);
+  assert.notEqual(wide(-1), wide(1), 'a real switch still reads the other end');
+ });
+
  it('carveRadius is sidecut / sin(edge), and a flat base does not turn', () => {
   assert.equal(carveRadius(RIGS.board, Math.PI / 2), RIGS.board.sidecut);
   assert.ok(Math.abs(carveRadius(RIGS.ski, -0.5) - RIGS.ski.sidecut / Math.sin(0.5)) < 1e-12);

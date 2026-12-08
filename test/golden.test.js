@@ -47,11 +47,12 @@ import assert from 'node:assert/strict';
 import { goldenTrace } from '../tools/golden-trace.mjs';
 import { MAP_ROTATION_DEG } from './harness.js';
 
-// S2 ollie-a re-recorded the sim hash only (the anim hash is the same): CRASH_IMPACT 26 -> 15 m/s. The pilot's third ride
+// S2 ollie-a re-recorded both hashes: CRASH_IMPACT 26 -> 15 m/s. The pilot's third ride
 // (the park from y 740) crashes 17 times instead of 14 (score 539, was 694); the other two rides are bit for bit the
-// same. The ollie preload alone changes nothing here: the pilot never jumps with a hold.
-const GOLDEN_SIM_HASH = 'd0560e9910be59f90aa2ceefbac259c26cc2206f1cc2c9c4beb47ef0d9b5a01e';
-const GOLDEN_ANIM_HASH = '6e8bac478b0d225551e1d89d2c289ddf8f80f1a84be96c63ac4ac40a906f0199';
+// same. The ollie preload alone changes nothing here: the pilot never jumps with a hold. edge.js's switch sign no
+// longer flips on a rounding-sized speed along the equipment (SWITCH_EPS), so the rotated ride matches at rest too.
+const GOLDEN_SIM_HASH = '41cb430c1517ace739bad3541b5d3470505efbf2c78f85456a5533946f3e8973';
+const GOLDEN_ANIM_HASH = '121656d039daaa1e4183bec65aa0fc942bf6c2839c0925754635c4e66a302f2f';
 const ROW_FIELDS = ['r', 'e', 'hud', 'dot', 'drawn', 'yaw', 'anim']; // what a row holds: each in one of the two hashes
 const ROTATED_DEG = MAP_ROTATION_DEG || 37; // deg, the placement the rotated rides use (npm run test:rotated sets it)
 const ROTATED_TOL = 1e-7; // m, m/s, rad, points, px: the most any number in the rotated trace may differ (was 1e-9)

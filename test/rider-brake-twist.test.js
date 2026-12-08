@@ -19,7 +19,11 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const snow = (o) => Object.assign({ wiped: false, grinding: false, airborne: false, braking: false, approach: false,
   landed: false, impact: 0, speed: 10, edge: 0, skid: 0, riderSide: 1,
   feetAccelUp: 0, slopeDeg: 17, meanSlopeDeg: 17 }, o);
-const course = { kickers: [], features: { jumps: [], rails: [] }, project: (x, y, out) => Object.assign(out, { s: 0, d: 0 }) };
+const course = {
+ kickers: [],
+ features: { jumps: [], rails: [] },
+ project: (x, y, out) => Object.assign(out, { s: 0, d: 0 }),
+};
 
 // Replays the brake trace for a rig and side (mirrored for the other side); calls onFrame(s, off, inp, prevTwist).
 function replay(rig, mirror, onFrame) {
