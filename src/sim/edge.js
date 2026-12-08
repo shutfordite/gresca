@@ -12,6 +12,7 @@
 // - What the edge holds sideways, and what happens past it, is the snow contact (sim/contact.js).
 import { EDGE } from './tuning.js';
 
+const SWITCH_EPS = 1e-6;   // m/s, a speed along the equipment this small is not switch: its sign is only rounding
 const SIN_MAX_SLIP = Math.sin(EDGE.MAX_SLIP);
 
 /** The steer, -1..1 with + to the right: input.steer when it is a number other than 0, else right minus left. */
@@ -73,7 +74,7 @@ export function yawRate(rider, steer, rig) {
  const rate = Math.abs(pivot) > Math.abs(carve) ? pivot : carve;
  if (speed <= 0) return rate;
  // sin of the angle from the equipment's leading end (nose, or tail when switch) to the direction of travel
- const sinSlip = (dx * rider.vy - dy * rider.vx) / speed * (along < 0 ? -1 : 1);
+ const sinSlip = (dx * rider.vy - dy * rider.vx) / speed * (along < -SWITCH_EPS ? -1 : 1);
  const isWidening = (rate > 0 && sinSlip < -SIN_MAX_SLIP) || (rate < 0 && sinSlip > SIN_MAX_SLIP);
  return isWidening ? 0 : rate;
 }

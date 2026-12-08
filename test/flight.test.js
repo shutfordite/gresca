@@ -154,15 +154,16 @@ describe('K2 flight over the snow', () => {
   return { impact: landing(r).speed, loss };
  };
 
- it('a soft landing takes a little speed, a hard one more, the hardest at most MAX_LOSS', () => {
+ it('a soft landing takes a little speed, a hard one more, the hardest that holds under MAX_LOSS', () => {
   const soft = touchdown(1.2); // impact about 6 m/s: only SOFT_LOSS
   assert.ok(soft.impact > 5.5 && soft.impact < 7, `impact ${soft.impact.toFixed(1)} m/s`);
   assert.ok(soft.loss > 0.015 && soft.loss < 0.035, `soft landing lost ${soft.loss.toFixed(3)} (about 0.03)`);
-  const hard = touchdown(8); // impact about 15 m/s: SOFT_LOSS and HARD_LOSS
-  assert.ok(hard.impact > 14 && hard.impact < 17, `impact ${hard.impact.toFixed(1)} m/s`);
-  assert.ok(hard.loss > 0.15 && hard.loss < 0.21, `hard landing lost ${hard.loss.toFixed(3)} (about 0.18)`);
-  const worst = touchdown(21); // impact just under CRASH_IMPACT: the cap
-  assert.ok(worst.impact > 24 && worst.impact < LANDING.CRASH_IMPACT, `impact ${worst.impact.toFixed(1)} m/s`);
-  assert.ok(worst.loss > 0.33 && worst.loss < 0.37, `capped landing lost ${worst.loss.toFixed(3)} (0.35)`);
+  const hard = touchdown(4.3); // impact about 11.4 m/s: SOFT_LOSS and HARD_LOSS (CRASH_IMPACT is 15 now)
+  assert.ok(hard.impact > 10.5 && hard.impact < 12.5, `impact ${hard.impact.toFixed(1)} m/s`);
+  assert.ok(hard.loss > 0.08 && hard.loss < 0.14, `hard landing lost ${hard.loss.toFixed(3)} (about 0.11)`);
+  const worst = touchdown(7.3); // the hardest landing that holds: impact just under CRASH_IMPACT
+  assert.ok(worst.impact > 14 && worst.impact < LANDING.CRASH_IMPACT, `impact ${worst.impact.toFixed(1)} m/s`);
+  assert.ok(worst.loss > 0.15 && worst.loss < 0.21, `hardest landing lost ${worst.loss.toFixed(3)} (about 0.18)`);
+  assert.ok(worst.loss < LANDING.MAX_LOSS, 'below the safety cap');
  });
 });

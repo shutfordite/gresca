@@ -30,12 +30,30 @@ export function createAnimInput() {
  };
 }
 
-// Lined up with a kicker and within APPROACH_M before its lip (s, d: m on the course).
-function isApproaching(course, s, d) {
+// Lined up with a kicker (s, d: m on the course) or a park jump (x, y: world m) and within APPROACH_M before its lip.
+function isApproaching(course, s, d, x, y) {
  for (const k of course.kickers) {
   if (Math.abs(d - k.d) < k.halfWidth && s >= k.s - APPROACH_M && s < k.s) return true;
  }
+ for (const j of course.features.jumps) {
+  if (isBeforeLip(j, x, y)) return true;
+ }
  return false;
+}
+
+// True when (x, y) is within APPROACH_M before the park jump's lip along its takeoff line, inside its takeoff width.
+// (A zero-length line gives NaN, which is never before it.) The line runs from the world point 0 (the takeoff's
+// start) to point 1 (the lip).
+function isBeforeLip(jump, x, y) {
+ const [start, lip] = jump.world;
+ const len = Math.hypot(lip.x - start.x, lip.y - start.y);
+ const ux = (lip.x - start.x) / len;
+ const uy = (lip.y - start.y) / len;
+ const rx = x - lip.x;
+ const ry = y - lip.y;
+ const along = rx * ux + ry * uy; // m, negative before the lip
+ const across = rx * uy - ry * ux; // m
+ return along >= -APPROACH_M && along < 0 && Math.abs(across) < jump.takeoff.width / 2;
 }
 
 // -1..1, + leans left: sim/grind.js keeps the lean (rad), which follows the steer up to GRIND.MAX_LEAN.
@@ -69,8 +87,9 @@ export function animInput(rider, session, course, out) {
  out.grindStyle = rider.grind ? rider.grind.style : '5050';
  out.grindLean = rider.grind ? grindLeanOf(rider.grind) : 0;
  out.grindBalance = rider.grind ? rider.grind.balance : 0;
- out.preload = session.preload; // the ollie's crouch, 0 off ?spike=ollie
+ out.preload = session.preload; // the ollie's crouch, 0..1
  const p = course.project(rider.x, rider.y, out.where);
- out.approach = speed > APPROACH_SPEED && isApproaching(course, p.s, p.d); // the view adds "on the snow"
+ // the view adds "on the snow"
+ out.approach = speed > APPROACH_SPEED && isApproaching(course, p.s, p.d, rider.x, rider.y);
  return out;
 }

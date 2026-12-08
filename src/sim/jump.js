@@ -3,17 +3,10 @@
 import { DEFAULT_COURSE } from '../world/course.js';
 import { emit } from './particles.js';
 import { pushEvent } from './state.js';
-import { FLIP, LANDING } from './tuning.js';
+import { FLIP, LANDING, OLLIE } from './tuning.js';
 import { JUMP_GRAVITY } from '../core/config.js';
 
 const JUMP_SPEED = 6.5;     // m/s up, an ollie from the snow
-// Spike (?spike=ollie, ollie2): the jump control is a preload. [fullS: s to a full preload, lo, hi: the pop's share of
-// JUMP_SPEED at preload 0 and 1]; index = session.ollie - 1. A hold shorter than OLLIE_TAP_S pops 1 x, as today.
-const OLLIE_SPIKE = Object.freeze([
- Object.freeze({ fullS: 0.35, lo: 0.6, hi: 1.15 }),
- Object.freeze({ fullS: 0.6, lo: 0.5, hi: 1.3 }),
-]);
-const OLLIE_TAP_S = 0.1;    // s, a hold up to this is a tap
 const CRASH_TIME = 1.1;     // s of wipeout
 const MISALIGN_MIN_SPEED = 3; // m/s, slower than this a board across the travel still lands
 const MIN_SCORED_AIR = 0.35; // s, shorter hops score nothing
@@ -68,7 +61,7 @@ export function jumpStep(rider, input, session, spray, dt, course = DEFAULT_COUR
   return;
  }
  if (rider.z > 0) input.jump = 0;
- const popScale = session.ollie ? preloadStep(rider, input, session, dt) : 1;
+ const popScale = preloadStep(rider, input, session, dt);
  const x0 = rider.x - rider.vx * dt;
  const y0 = rider.y - rider.vy * dt;
  const rise = terrain.height(rider.x, rider.y) - terrain.height(x0, y0); // m the snow rose under the rider
@@ -93,23 +86,23 @@ function fall(vz, g, dt) {
  return vz * dt - 0.5 * g * dt * dt;
 }
 
-// Spike: on the snow, a jump request starts a preload that builds while input.jumpHeld; on release it becomes an ollie
-// (input.jump = 1) and the returned share of JUMP_SPEED. In the air the preload is dropped. Returns 1 otherwise.
+// The ollie (OLLIE, sim/tuning.js): on the snow, a jump request starts a preload that builds while input.jumpHeld; on
+// release it becomes an ollie (input.jump = 1) and the returned share of JUMP_SPEED. In the air the preload is
+// dropped. Returns 1 otherwise.
 function preloadStep(rider, input, session, dt) {
  if (rider.z > 0 || rider.vz > 0) {
   session.preload = 0;
   return 1;
  }
- const tune = OLLIE_SPIKE[session.ollie - 1];
  const isArmed = session.preload > 0 || !!input.jump;
  input.jump = 0;
  if (!isArmed) return 1;
  if (input.jumpHeld) {
-  session.preload = Math.min(1, session.preload + dt / tune.fullS);
+  session.preload = Math.min(1, session.preload + dt / OLLIE.FULL_S);
   return 1;
  }
- const heldS = session.preload * tune.fullS;
- const share = heldS <= OLLIE_TAP_S ? 1 : tune.lo + (tune.hi - tune.lo) * session.preload;
+ const heldS = session.preload * OLLIE.FULL_S;
+ const share = heldS <= OLLIE.TAP_S ? 1 : OLLIE.POP_LO + (OLLIE.POP_HI - OLLIE.POP_LO) * session.preload;
  session.preload = 0;
  input.jump = 1;
  return share;

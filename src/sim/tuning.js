@@ -56,21 +56,32 @@ export const FLIP = Object.freeze({
 });
 
 /**
+ * The ollie (sim/jump.js): the jump control is a preload. Held, it fills over FULL_S; on release the pop is a share of
+ * the jump speed from POP_LO (preload 0) to POP_HI (preload 1). A hold up to TAP_S is a tap and pops 1 x.
+ */
+export const OLLIE = Object.freeze({
+ FULL_S: 0.35,        // s to a full preload
+ POP_LO: 0.6,         // share of JUMP_SPEED popped at preload 0 (just over a tap)
+ POP_HI: 1.15,        // share of JUMP_SPEED popped at preload 1
+ TAP_S: 0.1,          // s, a hold up to this is a tap
+});
+
+/**
  * Landing (K2, sim/jump.js): the impact is the speed into the snow along its normal, so matching the landing slope is
  * soft at any height and the knuckle, the table or a flat bottom is hard. JUMP_GRAVITY (core/config.js) gives a fall
- * of h metres onto the flat an impact of sqrt(2 · 15 · h): 7 m/s is about 1.6 m, 26 m/s about 22 m. CRASH_IMPACT is
- * high while the play mountain still has its old ramps (4.6 m kickers taken at 40 m/s land at up to 24 m/s); with
- * K1's jumps sized for their speed it can come down to about 15 (a flat bottom from 7 to 8 m).
+ * of h metres onto the flat an impact of sqrt(2 · 15 · h): 7 m/s is about 1.6 m, 15 m/s about 7.5 m (the flat bottom
+ * of a 7 to 8 m drop; 26 m/s was about 22 m, which made landings meaningless). K1's jumps are sized for their speed, so
+ * every park jump landed on its landing stays well under it.
  */
 export const LANDING = Object.freeze({
  HOLD: 15,            // m/s², more than JUMP_GRAVITY the rider holds the snow with over a roll (legs absorbing it)
  SOFT_IMPACT: 7,      // m/s into the snow, up to this a landing is soft (an ollie onto the flat is 6.5)
- CRASH_IMPACT: 26,    // m/s into the snow, harder than this is a crash however the board lands
+ CRASH_IMPACT: 15,    // m/s into the snow, harder than this is a crash however the board lands
  MISALIGN_IMPACT: 8,  // m/s into the snow, harder than this with the board across the travel is a crash
  MISALIGN: 0.6,       // rad, the board this far off the direction of travel counts as across it
  SOFT_LOSS: 0.004,    // fraction of speed lost per m/s of impact (a small loss on every landing)
  HARD_LOSS: 0.015,    // fraction of speed lost per m/s of impact above SOFT_IMPACT (more on a hard landing)
- MAX_LOSS: 0.35,      // fraction, the most speed a landing that holds takes
+ MAX_LOSS: 0.35,      // fraction, the most speed a landing that holds takes (a cap: unreachable at CRASH_IMPACT 15)
 });
 
 /**
