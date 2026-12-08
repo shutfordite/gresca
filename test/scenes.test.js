@@ -8,7 +8,8 @@ import { load } from './harness.js';
 const NAMES = ['ride-board', 'ride-ski', 'carve-board', 'carve-ski', 'brake',
  'switch-ski-left', 'switch-ski-right', 'kicker-air', 'flip', 'grind',
  'grind-boardslide', 'grind-lipslide', 'powder-deep', 'powder-deep-ski'];
-const PARK_NAMES = ['park-jump-m', 'park-rail-kink', 'park-rail-second-seg', 'park-box']; // on the play mountain's park (map 'play')
+// on the play mountain's park (map 'play')
+const PARK_NAMES = ['park-jump-m', 'park-rail-kink', 'park-rail-second-seg', 'park-box'];
 const ROTATIONS = [0, 37]; // deg: the default placement and an arbitrary one (always checked, with npm test alone)
 
 // What each scene must show, as a check of the façade's state().
@@ -113,7 +114,7 @@ describe('scenes', () => {
  });
 
  // Over 1 s: the park needs the play mountain, one load (0.7 s alone) that the three scenes share (0.3 s together).
- it('the park scenes open the play mountain and put the rider on its M jump, kinked rail (both segments) and box', async () => {
+ it('the park scenes put the rider on the M jump, the kinked rail (both segments) and the box', async () => {
   const g = await load({ map: 'play' });
   const maps = Object.fromEntries(g.raw.scenes().map((x) => [x.name, x.map]));
   assert.deepEqual(PARK_NAMES.map((name) => maps[name]), ['play', 'play', 'play', 'play'], 'what ?scene= builds');

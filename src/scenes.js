@@ -12,11 +12,13 @@ const PRACTICE_S = 540; // m
 const SMALL_KICKER = 3; // index into course.kickers (a small one)
 const BIG_KICKER = 0;   // index into the big kickers (course.kickers filtered by big)
 // The play mountain's park (world/park/play-park.js, ADR 0012): the features a scene rides, picked by kind and shape
-// from course.features (the first match), never by index, so a change to the park's layout cannot silently move a scene.
+// from course.features (the first match), never by index, so a layout change cannot silently move a scene.
 const PARK_PICKS = Object.freeze({
  mJump: Object.freeze({ list: 'jumps', match: (j) => j.size === 'm' }),                      // the first M jump
- kinkRail: Object.freeze({ list: 'rails', match: (r) => r.profile === 'rail' && r.points.length === 4 }), // down-flat-down
- flatBox: Object.freeze({ list: 'rails', match: (r) => r.profile === 'box' && r.points.length === 2 }),   // one straight box
+ // the down-flat-down rail
+ kinkRail: Object.freeze({ list: 'rails', match: (r) => r.profile === 'rail' && r.points.length === 4 }),
+ // one straight box
+ flatBox: Object.freeze({ list: 'rails', match: (r) => r.profile === 'box' && r.points.length === 2 }),
 });
 const KINK_FIRST_M = 4.5; // m along the kinked rail in plan: past its first segment (about 4.2 m), on the flat second
 // A deep patch of loose snow on the test slope, off the piste (terrain.powder about 0.48 m, a 23 degree slope): ridden
@@ -29,7 +31,8 @@ const PARK_LAND_M = 0.1;  // m above a park rail's top a scene drops the rider f
  * direction of travel; PI rides switch), run: [{input, seconds, untilZ (m: stop early once this high), atPeak (stop only when also falling)}]}.
  * at is {s, d} or {kicker: index, back: m before the lip} or {rail: index, t: m along it} or {bigKicker, back}, all on
  * the test slope; or, on the play mountain (map 'play'), a park feature (course.features, ADR 0012) named in PARK_PICKS
- * by its world points: {feature, t: m along a rail in plan} or {feature, back: m before a jump's lip}. map: 'test' or 'play', the map the scene is authored on (sceneMap()).
+ * by its world points: {feature, t: m along a rail in plan} or {feature, back: m before a jump's lip}.
+ * map: 'test' or 'play', the map the scene is authored on (sceneMap()).
  * Inputs merge from step to step (a key stays held until a later step sets it to 0), and the input of the last run
  * step stays held while the scene is paused (a held brake shows the brake pose).
  */
