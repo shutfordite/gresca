@@ -40,7 +40,8 @@ function fold(runs) {
   return [...bySize.values()].map((group) => {
     const stages = {};
     for (const name of Object.keys(group[0].stages)) {
-      stages[name] = Object.fromEntries(['mean', 'median', 'p95', 'p99', 'max'].map((k) => [k, median(group.map((r) => r.stages[name][k]))]));
+      stages[name] = Object.fromEntries(['mean', 'median', 'p95', 'p99', 'max']
+        .map((k) => [k, median(group.map((r) => r.stages[name][k]))]));
     }
     const { size, dpr, frames, skipped } = group[0];
     const alloc = group.map((r) => r.allocKB).filter((v) => v !== null);
@@ -57,7 +58,8 @@ function print(title, results) {
       `allocation ${r.allocKB === null ? 'n/a' : r.allocKB.toFixed(0) + ' KB'} per frame`);
     console.log('stage      mean  median     p95     p99     max');
     for (const [name, s] of Object.entries(r.stages)) {
-      console.log(`${name.padEnd(8)} ${[s.mean, s.median, s.p95, s.p99, s.max].map((v) => v.toFixed(3).padStart(7)).join(' ')}`);
+      const cells = [s.mean, s.median, s.p95, s.p99, s.max].map((v) => v.toFixed(3).padStart(7));
+      console.log(`${name.padEnd(8)} ${cells.join(' ')}`);
     }
     if (r.slow.length) console.log(`slow frames (> 4x median): ${r.slow.map((s) => `#${s.frame} ${s.total.toFixed(1)}ms`).join(', ')}`);
   }

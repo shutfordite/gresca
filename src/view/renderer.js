@@ -6,8 +6,8 @@ import { createGlTerrain } from './gl/gl-renderer.js';
 import { guardContext } from './gl/context-loss.js';
 import { ensureColourMap } from './colour-map.js';
 
-// The GL canvas's context: no alpha (it is the picture; the 2D canvas over it is empty in GPU mode), no MSAA (2x device pixels instead),
-// a stencil (the ski track darkens each pixel once).
+// The GL canvas's context: no alpha (it is the picture; the 2D canvas over it is empty in GPU mode), no MSAA (2x
+// device pixels instead), a stencil (the ski track darkens each pixel once).
 const GL_ATTRIBUTES = Object.freeze({ alpha: false, antialias: false, depth: true, stencil: true,
  powerPreference: 'high-performance' });
 
