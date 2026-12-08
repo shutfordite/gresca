@@ -112,38 +112,45 @@ describe('steepness', () => {
   return g.raw.world.slopeDeg(p.x, p.y);
  };
 
- it('the park pitches are gentle, 3 to 11 degrees, and the finish run is steep: 28 to 36 degrees', () => {
+ it('the park pitches are gentle, 3 to 11 degrees', () => {
   const park = [];
   for (let y = 360; y <= 2000; y += 4) park.push(rowSlope(play, y));
   park.sort((a, b) => a - b);
   // the median row is the pitch itself; rows on a jump's takeoff and landing are steeper, so only the median is held
   assert.ok(park[park.length >> 1] >= 3 && park[park.length >> 1] <= 11, 'median ' + park[park.length >> 1].toFixed(1));
-  const finish = [];
-  for (let y = 2150; y <= 2230; y += 4) finish.push(rowSlope(play, y));
-  finish.sort((a, b) => a - b);
-  const median = finish[finish.length >> 1];
-  // Measured at grid column x=500 (this sample): the median is 34.8 deg, from the designed 33.4 deg (PITCH 0.66)
-  // plus the bicubic ground's ripple. 36 deg is the ceiling: the finish run is meant to be hard but not a cliff,
-  // under the rocks' 38 deg (slope-rules.js STEEP_DEG, where the art spec starts drawing them), 2 deg of margin.
-  assert.ok(median >= 28 && median <= 36, 'the finish run is ' + median.toFixed(1));
+  // The finish run's own slope is held on the centreline below: column 500 is 23 to 47 m beside the course there.
  });
 
- it('the piste itself, along the centreline through the finish run, is gentler than column x=500', () => {
-  // The course runs 23 to 47 m off column 500 here, over the run-out's cut (play-slope.js), so the slope the rider
-  // meets is not the column's. Measured along the centreline between grid rows 2150 and 2230: median 22.4 deg
-  // (13.0 to 26.6). Held to 20 to 25 deg so that a change to the pitches or the run-out is seen.
-  const c = play.raw.world.course;
-  const frame = play.raw.world.frame;
-  const along = [];
+ // The course runs 23 to 47 m off column 500 here, so the rider's slope is the one along the centreline. Round 3 measured
+ // 22.4 deg median (13.0 to 26.6) because the run-out's cut (play-slope.js RUNOUTS) reached up to y 2120; the
+ // designed pitch is 33 deg (docs/ROADMAP.md, Decisions 8 Dec, item 4).
+ const centreRows = (g, from, to) => {
+  const c = g.raw.world.course;
+  const frame = g.raw.world.frame;
+  const out = [];
   for (let s = c.startS; s <= c.finishS; s += 2) {
    const p = c.point(s, 0);
    const row = frame.toGrid(p.x, p.y, { u: 0, v: 0 }).v;
-   if (row >= 2150 && row <= 2230) along.push(play.raw.world.slopeDeg(p.x, p.y));
+   if (row >= from && row <= to) out.push(g.raw.world.slopeDeg(p.x, p.y));
   }
-  along.sort((a, b) => a - b);
-  const median = along[along.length >> 1];
-  assert.ok(along.length > 30, 'the finish rows are sampled: ' + along.length);
-  assert.ok(median >= 20 && median <= 25, 'the centreline median is ' + median.toFixed(1));
+  return out.sort((a, b) => a - b);
+ };
+
+ it('the finish run is about 33 degrees along the centreline, with a run-out before the finish', () => {
+  const run = centreRows(play, 2090, 2230);
+  assert.ok(run.length > 60, 'the finish rows are sampled: ' + run.length);
+  const median = run[run.length >> 1];
+  assert.ok(median >= 30 && median <= 36, 'the centreline median is ' + median.toFixed(1));
+  const inBand = run.filter((v) => v >= 30 && v <= 36).length / run.length;
+  assert.ok(inBand >= 0.7, 'most of the run is 30 to 36 deg: ' + inBand.toFixed(2));
+  const outRun = centreRows(play, 2280, 2320);
+  assert.ok(outRun[outRun.length >> 1] < 20, 'a gentler run-out before the finish: ' + outRun[outRun.length >> 1].toFixed(1));
+ });
+
+ it('the park keeps its 3 to 13 degree pitch along the centreline (median 6.8 deg)', () => {
+  const park = centreRows(play, 360, 2000);
+  const median = park[park.length >> 1];
+  assert.ok(Math.abs(median - 6.84) < 0.3, 'the park median is ' + median.toFixed(2));
  });
 
  it('has no cliff on the whole run', () => {
