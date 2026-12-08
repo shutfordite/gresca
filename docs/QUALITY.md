@@ -77,6 +77,7 @@ One row per round, added by the QA agent on the round branch.
 | 1 | 28 Nov 2026 | 1151 | 98.6 s (main 92.6 s on the same machine: +6.4%) | 97.2% | 94.8% | 97.1% | PASS WITH NOTES |
 | 2 | 7 Dec 2026 | 1218 | 112.4 s (main 108.4 s on the same quiet machine, two runs each: +3.7%) | 96.8% | 94.8% | 96.9% | BLOCK (K4 code-map row) |
 | 3 | 7 Dec 2026 | 1261 | 122.7 s mean of 113.9 / 131.5 s (main 140.5 s, 135.3 / 145.8 s, on the same noisy 2-core machine about 1.8× slower: −12.7%, about 95 s scaled to Round 2's) | 96.9% | 95.1% | 97.2% | PASS WITH NOTES |
+| 4 | 8 Dec 2026 | 1291 | 96.9 s mean of 96.9 / 96.8 s (main 109.7 s, 108.1 / 111.3 s, on the same quiet 2-core machine: −11.7%) | 96.3% | 95.2% | 97.1% | BLOCK (r4-prep park-scene kind) |
 
 Baseline notes: the slowest files are `scenes` (13.8 s), `camera-follows-mode` (12.3 s), `air-controls` (8.9 s),
 `camera` (7.9 s) and `tap-rider` (7.2 s); the slowest test is the look-back check in every camera mode (5.2 s). The
@@ -103,3 +104,15 @@ removed asserts in `gl-terrain`, `gl-shadow` and `gl-resilience` went with their
 the paint texture); the `gl-resilience` bound tightened /4 to /16. New `gl/landmark-mesh.js` at 99% or more. Each
 package's key test fails with its `src/` change reverted (R3-anim `contracts`, S5 `map-loader`, G5 `gl-landmarks`,
 S3 `rider-preload`). Rotated runs pass; no flaky test in four runs.
+
+Round 4 notes: under the budget and well under the 5% line, paid by TH4: `air-controls` 8.1 to 2.1 s, `tap-rider`
+6.4 to under 2.4 s, `camera-follows-mode` 8.7 to 5.5 s (main vs round, the same runs). TH4 dropped look-back in
+mode B: the swing in `view/camera.js` reads no mode value, and `camera.test.js` "looking back (L1)" still covers it.
+Lines fell 0.6 points: G6's `gl/rider-sprite.js` (55%) and `gl/spray-mesh.js` (57%) are GPU-only past their pure
+parts (`createRiderSprite`, `createSprayMesh`), covered by `smoke:gl`; their pure parts are tested in `gl-rider`.
+`src/sim/` back to 100% lines, 98% branches (the ollie is tested). Each package's key test fails with its `src/`
+change reverted (S2 `ollie` and `edge`, S3 `rider-anim`, S5 `play-slope`, G6 `touch-box`, prep `scenes`). BLOCK:
+`scenes.test.js` swapped the park scenes' rail indexes (4, 2) for "a feature, not the kinked rail", and nothing pins
+the new pick by kind (a box scene on a rail would pass). `flight.test.js` lost its MAX_LOSS-cap check with the crash
+limit: the cap is unreachable at CRASH_IMPACT 15. Files over 5 s: `scenes`, `camera`, `features`, `idle-frames`,
+`camera-follows-mode`, `timestep` (5.2 to 7.7 s). Rotated runs pass; no flaky test in four runs.
