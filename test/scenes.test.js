@@ -7,8 +7,8 @@ import { load } from './harness.js';
 
 const NAMES = ['ride-board', 'ride-ski', 'carve-board', 'carve-ski', 'brake',
  'switch-ski-left', 'switch-ski-right', 'kicker-air', 'flip', 'grind',
- 'grind-boardslide', 'grind-lipslide'];
-const PARK_NAMES = ['park-jump-m', 'park-rail-kink', 'park-box']; // on the play mountain's park (map 'play')
+ 'grind-boardslide', 'grind-lipslide', 'powder-deep', 'powder-deep-ski'];
+const PARK_NAMES = ['park-jump-m', 'park-rail-kink', 'park-rail-second-seg', 'park-box']; // on the play mountain's park (map 'play')
 const ROTATIONS = [0, 37]; // deg: the default placement and an arbitrary one (always checked, with npm test alone)
 
 // What each scene must show, as a check of the façade's state().
@@ -25,6 +25,9 @@ const EXPECT = {
  'grind': (s) => s.grinding,
  'grind-boardslide': (s) => s.grinding && s.grind.style === 'boardslide',
  'grind-lipslide': (s) => s.grinding && s.grind.style === 'lipslide',
+ // bogged down in loose snow: the snow is deep (terrain.powder) and the equipment rides below its surface
+ 'powder-deep': (s) => s.rig === 'board' && s.snowDepth > 0.35 && s.sink > 0.3 && s.z === 0,
+ 'powder-deep-ski': (s) => s.rig === 'ski' && s.snowDepth > 0.35 && s.sink > 0.3 && s.z === 0,
 };
 
 describe('scenes', () => {
@@ -106,14 +109,14 @@ describe('scenes', () => {
  it('an unknown scene throws and names the known ones', async () => {
   const g = await load();
   assert.throws(() => g.raw.scene('nope'), /unknown scene nope.*ride-board/);
-  assert.throws(() => g.raw.scene('park-box'), /no park rail 2/, 'a park scene on the test slope, which has no park');
+  assert.throws(() => g.raw.scene('park-box'), /no park flatBox/, 'a park scene on the test slope, which has no park');
  });
 
  // Over 1 s: the park needs the play mountain, one load (0.7 s alone) that the three scenes share (0.3 s together).
- it('the park scenes open the play mountain and put the rider on its M jump, kinked rail and box', async () => {
+ it('the park scenes open the play mountain and put the rider on its M jump, kinked rail (both segments) and box', async () => {
   const g = await load({ map: 'play' });
   const maps = Object.fromEntries(g.raw.scenes().map((x) => [x.name, x.map]));
-  assert.deepEqual(PARK_NAMES.map((name) => maps[name]), ['play', 'play', 'play'], 'what ?scene= builds');
+  assert.deepEqual(PARK_NAMES.map((name) => maps[name]), ['play', 'play', 'play', 'play'], 'what ?scene= builds');
   assert.equal(maps.grind, 'test');
   const course = g.raw.world.course;
   const where = (name) => {
@@ -128,9 +131,16 @@ describe('scenes', () => {
   assert.ok(jump.p.s > 875 && jump.p.s < 884, 'between 0 and 9 m before the first M lip (s 884 m): ' + jump.p.s);
   assert.ok(Math.abs(jump.p.d) < 0.5, 'on the jump\'s line (d 0): ' + jump.p.d);
   const kink = where('park-rail-kink');
-  assert.ok(kink.s.grinding && kink.s.grind.rail === 4 && kink.s.grind.feature, 'on the down-flat-down rail');
+  assert.ok(kink.s.grinding && kink.s.grind.feature, 'grinding a park feature');
+  assert.equal(kink.s.grind.seg, 0, 'on its first segment');
   assert.equal(kink.s.grind.kinks, 0, 'before its first kink');
+  const second = where('park-rail-second-seg');
+  assert.ok(second.s.grinding && second.s.grind.feature, 'grinding on the second segment');
+  assert.equal(second.s.grind.rail, kink.s.grind.rail, 'the same rail');
+  assert.equal(second.s.grind.seg, 1, 'on the second segment');
   const box = where('park-box');
-  assert.ok(box.s.grinding && box.s.grind.rail === 2 && box.s.grind.feature, 'on the flat box');
+  assert.ok(box.s.grinding && box.s.grind.feature, 'grinding a park feature');
+  assert.notEqual(box.s.grind.rail, kink.s.grind.rail, 'not the kinked rail');
+  assert.equal(box.s.grind.seg, 0, 'on its only segment');
  });
 });
