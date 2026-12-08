@@ -276,3 +276,22 @@ test('in the game', async (t) => {
     assert.equal(goofy.debug.anim().pose, 'carveHeel', 'goofy turning right is on the heel edge');
   });
 });
+
+test('deep powder pose (B) is always on when sunk', async (t) => {
+  for (const rig of ['ski', 'board']) {
+    await t.test(`${rig}: the hips drop with sink, full strength at 0.5 m, nothing at 0`, () => {
+      const hip = (sink) => run(RA.create(rig), snow({ sink }), 2).J.hipC;
+      const flat = hip(0), half = hip(0.25), deep = hip(0.5), deeper = hip(0.9);
+      assert.ok(Math.abs(flat[1] - hip(undefined)[1]) < 1e-9, 'no sink input is no pose');
+      assert.ok(Math.abs((flat[1] - deep[1]) - 0.12) < 0.02, `B drops the hips 0.12 (got ${flat[1] - deep[1]})`);
+      assert.ok(Math.abs((flat[1] - half[1]) - 0.06) < 0.02, 'half sink is half strength');
+      assert.ok(deep[2] !== flat[2] || deep[0] !== flat[0], 'the hips also move back');
+      assert.ok(Math.abs(deeper[1] - deep[1]) < 1e-3, 'strength caps at 0.5 m');
+    });
+  }
+  await t.test('not applied in the air', () => {
+    const a = run(RA.create('ski'), snow({ sink: 0.5, airborne: true }), 1).J.hipC[1];
+    const b = run(RA.create('ski'), snow({ sink: 0, airborne: true }), 1).J.hipC[1];
+    assert.ok(Math.abs(a - b) < 1e-9);
+  });
+});

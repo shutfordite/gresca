@@ -1,5 +1,5 @@
 /*
- * Gresca · rider animation  v0.6.0
+ * Gresca · rider animation  v0.7.0
  * Pure maths on top of the Hanga Dawn spec (HANGA). No canvas, no DOM.
  * Loads in the browser (window.RiderAnim) and in Node (require), like the spec module.
  *
@@ -20,7 +20,7 @@ var HANGA = root.HANGA || (typeof require === 'function' ? require('./gresca-han
 var D2R = Math.PI / 180, R2D = 180 / Math.PI, LIVE = '__live';
 
 var RA = {
- version: '0.6.0',
+ version: '0.7.0',
  /* Every number here is a starting point to tune on a phone. */
  tune: {
   edgeFull: 0.6,       // rad of edge angle that counts as a full carve (turn = 1 for poseFor)
@@ -485,9 +485,9 @@ RA.applyBody = function (s, inp, onSnow) {
  var gr = s.grindW > 0 && !!inp.grinding;
  if (gr) applyGrind(s, J, g);
  if (!onSnow && !gr) return J;
- if (onSnow && inp.powderPose && inp.sink > 0) {
-  // Spike: deep powder. A subtle, B stronger: the hips and knees drop, the upper body leans back.
-  var pw = clamp(inp.sink / 0.5, 0, 1) * (inp.powderPose > 1 ? 1 : 0.5), pk;
+ if (onSnow && inp.sink > 0) {
+  // Deep powder: the hips and knees drop, the upper body leans back (full at 0.5 m of sink).
+  var pw = clamp(inp.sink / 0.5, 0, 1), pk;
   for (pk = 0; pk < g.hips.length; pk++) { J[g.hips[pk]][1] -= 0.12 * pw; J[g.hips[pk]][f] -= 0.15 * pw; }
   for (pk = 0; pk < g.knees.length; pk++) { J[g.knees[pk]][1] -= 0.06 * pw; J[g.knees[pk]][f] += 0.08 * pw; }
   for (pk = 0; pk < g.upper.length; pk++) { J[g.upper[pk]][1] -= 0.12 * pw; J[g.upper[pk]][f] -= (0.1 + 0.25 * Math.max(0, J[g.upper[pk]][1] - J.hipC[1])) * pw; }
