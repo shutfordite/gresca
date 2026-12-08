@@ -8,7 +8,7 @@ import { sceneMap } from './scenes.js';
 // the ratio can change, and touching storage can throw (Safari with storage blocked), which the game catches.
 // ?rot=<degrees> places the procedural map at that heading (counter-clockwise), to look at the rotated-map check
 // (docs/adr/0005-enu-frame.md) in a browser. Anything that is not a finite number is ignored.
-// ?scene=<name> opens a named scene, paused (src/scenes.js); without it the game is the normal game.
+// ?scene=<name> opens a named scene, paused, and a tap rides on (src/scenes.js); without it, the normal game.
 // The terrain is drawn on the GPU (src/view/renderer.js, docs/adr/0008-three-js-gpu-renderer.md); ?renderer=cpu draws
 // it with the old CPU raycaster and skips loading three.js. If three.js fails to load or WebGL2 is missing, the game
 // warns and draws on the CPU. ?fps=1 shows frame rate and frame time.
