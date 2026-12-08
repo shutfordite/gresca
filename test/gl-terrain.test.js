@@ -8,7 +8,7 @@ import { load } from './harness.js';
 import { FOV, RAY_FAR } from '../src/core/config.js';
 import { createProjection, setProjection, projectGl } from '../src/view/gl/gl-projection.js';
 import { CLIPMAP, MORPH, levelGrid, levelOrigin, levelSpacing, inHole } from '../src/view/gl/terrain-mesh.js';
-import { bakePaint, halfArray, featureWeight } from '../src/view/gl/terrain-bake.js';
+import { halfArray } from '../src/view/gl/terrain-bake.js';
 import { makeDetailTexture, DETAIL_SIZE } from '../src/view/gl/detail-texture.js';
 import { snowLook, sunOnGrid, FOG_LUT_SIZE } from '../src/view/gl/snow-material.js';
 import { skyLook } from '../src/view/gl/sky-material.js';
@@ -121,20 +121,6 @@ describe('GL terrain mesh (clipmap)', () => {
 
 describe('GL terrain baking', () => {
  // heights, slopes, relief, groomed and the shadows come from the rings now: test/gl-tiles.test.js
- it('bakes painted features into bytes, leaving the colour map as it is', () => {
-  const nx = 40;
-  const ny = 30;
-  const col0 = new Uint8ClampedArray(nx * ny * 4).fill(200);
-  const snow = col0.slice();
-  snow[0] = 199;
-  snow[4] = 120;
-  assert.equal(featureWeight(col0, snow, 0), 0);
-  assert.equal(featureWeight(col0, snow, 4), 255);
-  const paint = bakePaint(col0, snow);
-  assert.deepEqual([paint[3], paint[7], paint[4]], [0, 255, 200]);
-  assert.equal(col0[7], 200, 'the colour map is left as it is');
- });
-
  it('converts to half floats exactly where they can', () => {
   const h = halfArray([0, 1, -2, 0.5, 65504, 1e9, 1e-9, 0.333251953125]);
   assert.deepEqual(Array.from(h), [0, 0x3c00, 0xc000, 0x3800, 0x7bff, 0x7c00, 0, 0x3555]);

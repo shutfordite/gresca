@@ -7,6 +7,13 @@ import { FLIP, LANDING } from './tuning.js';
 import { JUMP_GRAVITY } from '../core/config.js';
 
 const JUMP_SPEED = 6.5;     // m/s up, an ollie from the snow
+// Spike (?spike=ollie, ollie2): the jump control is a preload. [fullS: s to a full preload, lo, hi: the pop's share of
+// JUMP_SPEED at preload 0 and 1]; index = session.ollie - 1. A hold shorter than OLLIE_TAP_S pops 1 x, as today.
+const OLLIE_SPIKE = Object.freeze([
+ Object.freeze({ fullS: 0.35, lo: 0.6, hi: 1.15 }),
+ Object.freeze({ fullS: 0.6, lo: 0.5, hi: 1.3 }),
+]);
+const OLLIE_TAP_S = 0.1;    // s, a hold up to this is a tap
 const CRASH_TIME = 1.1;     // s of wipeout
 const MISALIGN_MIN_SPEED = 3; // m/s, slower than this a board across the travel still lands
 const MIN_SCORED_AIR = 0.35; // s, shorter hops score nothing
@@ -53,6 +60,7 @@ const FLAT_SNOW = Object.freeze({
 export function jumpStep(rider, input, session, spray, dt, course = DEFAULT_COURSE, where = newWhere(),
  terrain = FLAT_SNOW, grad = { gx: 0, gy: 0 }) {
  if (rider.crashTimer > 0) {
+  session.preload = 0;
   rider.z = 0;
   rider.vz = 0;
   rider.airTime = 0;
@@ -60,11 +68,12 @@ export function jumpStep(rider, input, session, spray, dt, course = DEFAULT_COUR
   return;
  }
  if (rider.z > 0) input.jump = 0;
+ const popScale = session.ollie ? preloadStep(rider, input, session, dt) : 1;
  const x0 = rider.x - rider.vx * dt;
  const y0 = rider.y - rider.vy * dt;
  const rise = terrain.height(rider.x, rider.y) - terrain.height(x0, y0); // m the snow rose under the rider
  const alongStart = alongSnowUp(rider, terrain.gradient(x0, y0, grad)); // m/s up, riding along the snow at the start
- if (rider.z <= 0 && rider.vz <= 0 && !takeOff(rider, input, alongStart, rise, dt)) return;
+ if (rider.z <= 0 && rider.vz <= 0 && !takeOff(rider, input, alongStart, rise, dt, popScale)) return;
  if (rider.airTime === 0 && rider.fromKicker) rider.fromKicker = isOnKicker(rider, course, where);
  rider.airTime += dt;
  flipStep(rider, input, dt);
@@ -84,14 +93,36 @@ function fall(vz, g, dt) {
  return vz * dt - 0.5 * g * dt * dt;
 }
 
+// Spike: on the snow, a jump request starts a preload that builds while input.jumpHeld; on release it becomes an ollie
+// (input.jump = 1) and the returned share of JUMP_SPEED. In the air the preload is dropped. Returns 1 otherwise.
+function preloadStep(rider, input, session, dt) {
+ if (rider.z > 0 || rider.vz > 0) {
+  session.preload = 0;
+  return 1;
+ }
+ const tune = OLLIE_SPIKE[session.ollie - 1];
+ const isArmed = session.preload > 0 || !!input.jump;
+ input.jump = 0;
+ if (!isArmed) return 1;
+ if (input.jumpHeld) {
+  session.preload = Math.min(1, session.preload + dt / tune.fullS);
+  return 1;
+ }
+ const heldS = session.preload * tune.fullS;
+ const share = heldS <= OLLIE_TAP_S ? 1 : tune.lo + (tune.hi - tune.lo) * session.preload;
+ session.preload = 0;
+ input.jump = 1;
+ return share;
+}
+
 // On the snow (alongStart: m/s up, riding along it at the step's start; rise: m it rises under this step): takes off
 // when asked (an ollie) or when the snow drops away faster than the rider can hold it (a lip, a sharp roll). Returns
 // true when the rider leaves the snow this step, with rider.vz its speed up off the snow.
-function takeOff(rider, input, alongStart, rise, dt) {
+function takeOff(rider, input, alongStart, rise, dt, popScale) {
  const isOllie = !!input.jump;
  input.jump = 0;
  if (!isOllie && fall(alongStart, JUMP_GRAVITY + LANDING.HOLD, dt) - rise <= 0) return false;
- rider.vz = isOllie ? JUMP_SPEED : 0;
+ rider.vz = isOllie ? JUMP_SPEED * popScale : 0;
  rider.airTime = 0;
  rider.rotation = 0;
  rider.flipRot = 0;

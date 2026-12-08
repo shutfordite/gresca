@@ -2,7 +2,6 @@
 // the clipmap meshes and the sky on their own canvas under the screen canvas, drawn each frame from the game camera.
 import { NEAR_M, FAR_M, createProjection, setProjection } from './gl-projection.js';
 import { CLIPMAP, levelGrid, levelOrigin, levelSpacing } from './terrain-mesh.js';
-import { bakePaint } from './terrain-bake.js';
 import { createTileRings } from './tile-rings.js';
 import { createRingTextures } from './tile-textures.js';
 import { riderShadow } from './rider-shadow.js';
@@ -18,37 +17,6 @@ import { checkTextureBudget, addGpuBytes, terrainTextureBytes } from './gl-budge
 import { CAM_MODES } from '../../core/config.js';
 
 const MAX_ANISOTROPY = 8; // the detail texture's anisotropic filtering, at most (grazing views of the ripples)
-
-// A DataTexture of data (w × h texels) with the given formats, clamped, with no mipmaps, filter linear or nearest.
-function dataTexture(THREE, data, w, h, format, type, internalFormat, linear) {
- const t = new THREE.DataTexture(data, w, h, format, type);
- t.internalFormat = internalFormat;
- t.minFilter = linear ? THREE.LinearFilter : THREE.NearestFilter;
- t.magFilter = t.minFilter;
- t.generateMipmaps = false;
- t.flipY = false;
- t.unpackAlignment = 1;
- t.colorSpace = THREE.NoColorSpace;
- t.needsUpdate = true;
- return t;
-}
-
-const NO_PAINT = 1; // texels a side of the empty paint texture on a map whose colour map is not built in GPU mode
-
-// The painted features (the colour map's lift, park, village: until G5 makes them meshes) as {texture, w, h}: the
-// procedural map's colour map, or one empty texel where there is none (a real map in GPU mode builds no colour map).
-function paintTexture(THREE, view) {
- if (view.col0 === null) {
-  const none = new Uint8Array(NO_PAINT * NO_PAINT * 4);
-  return { texture: dataTexture(THREE, none, NO_PAINT, NO_PAINT, THREE.RGBAFormat, THREE.UnsignedByteType, 'RGBA8',
-   false), w: NO_PAINT, h: NO_PAINT };
- }
- if (!view.colSnow) throw new Error('GL terrain: the colour map was built without its plain snow (keepSnow)');
- const w = view.map.width;
- const h = view.map.height;
- const data = bakePaint(view.col0, view.colSnow);
- return { texture: dataTexture(THREE, data, w, h, THREE.RGBAFormat, THREE.UnsignedByteType, 'RGBA8', true), w, h };
-}
 
 // The tiling ripple and crust texture (detail-texture.js), mipmapped.
 function detailTexture(THREE, renderer) {
@@ -89,8 +57,6 @@ function sharedUniforms(THREE, tex, frame, terrain, look) {
   uTileSun: { value: null }, // the shadow pass's target (tile-textures.js), set once the pass is made
   uTexelMax: { value: tex.rings.texelMax },
   uRingSide: { value: tex.side },
-  uPaint: { value: tex.paint.texture },
-  uPaintSize: { value: new THREE.Vector2(tex.paint.w, tex.paint.h) },
   uDetail: { value: tex.detail },
   uSun: v3(s.sun),
   uShade: v3(s.shade),
@@ -172,8 +138,9 @@ function addSky(THREE, glScene, look) {
 
 /**
  * The GPU terrain on canvas (with its WebGL2 context gl) for the built world: the height and surface rings around the
- * camera (tile-rings.js, ADR 0015: about 2.6 MiB on the GPU whatever the map's size), the painted features of a
- * procedural map, and the meshes, built once. Returns {render(view, scene), bytes (terrainTextureBytes plus the
+ * camera (tile-rings.js, ADR 0015: about 2.6 MiB on the GPU whatever the map's size), and the meshes (trees, park,
+ * and a procedural map's lift, village and finish), built once. Returns {render(view, scene), bytes
+ * (terrainTextureBytes plus the
  * rings' CPU scratch and the trees' and the park's buffers), rings {now, spread: tiles baked}, restore() (re-bakes
  * the rings after a lost context), trees {drawCalls, trianglesPerTree, drawn, triangles: this frame's}, park
  * {drawCalls, triangles, kickers, rails, flags, drawn: features drawn this frame}}; render bakes the tiles the camera
@@ -191,18 +158,16 @@ export function createGlTerrain(THREE, gl, canvas, view, scene) {
   treeArr: scene.treeArr,
   sun: sunGrid,
  });
- const paintW = view.col0 === null ? NO_PAINT : view.map.width;
- const paintH = view.col0 === null ? NO_PAINT : view.map.height;
- const largest = Math.max(paintW, paintH, rings.side);
+ const largest = rings.side;
  if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < largest) throw new Error('GL terrain: textures of ' + largest + ' px');
- const bytes = checkTextureBudget(terrainTextureBytes(rings.side, paintW, paintH, rings.cpuBytes));
+ const bytes = checkTextureBudget(terrainTextureBytes(rings.side, rings.cpuBytes));
  const renderer = new THREE.WebGLRenderer({
   canvas, context: gl, antialias: false, alpha: false, depth: true, stencil: true,
  });
  renderer.setPixelRatio(1);
  renderer.sortObjects = false;
  const ringTextures = createRingTextures(THREE, renderer, rings, rings.out);
- const tex = { rings: ringTextures, side: rings.side, paint: paintTexture(THREE, view), detail: detailTexture(THREE,
+ const tex = { rings: ringTextures, side: rings.side, detail: detailTexture(THREE,
   renderer) };
  const shared = sharedUniforms(THREE, tex, frame, scene.terrain, scene.look);
  shared.uTileSun.value = ringTextures.bindSunPass(shared);
@@ -213,7 +178,7 @@ export function createGlTerrain(THREE, gl, canvas, view, scene) {
  const trees = createTreeMesh(THREE, glScene, shared, scene.treeArr, scene.terrain, scene.look, frame);
  const treeStats = { drawCalls: trees.drawCalls, trianglesPerTree: trees.triangles, drawn: 0, triangles: 0 };
  const park = createParkMesh(THREE, glScene, shared, scene.course, scene.terrain, scene.look, frame,
-  scene.pistePoles);
+  scene.pistePoles, scene.layout);
  const parkStats = { drawCalls: park.drawCalls, triangles: park.triangles, kickers: park.counts.kickers,
   rails: park.counts.rails, flags: park.counts.flags, drawn: 0 };
  const sky = addSky(THREE, glScene, scene.look);

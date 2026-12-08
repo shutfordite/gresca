@@ -248,12 +248,30 @@ export const COURSE_FIELDS = Object.freeze({
  * @property {number} sink m the equipment rides below the snow's surface (RiderState.sink): the rider leans back and
  *  the powder hides the board or skis
  * @property {string} grindStyle the grind (GRIND_STYLES) while grinding, from RiderState.grind.style; '5050' otherwise
+ * @property {number} grindLean -1..1, the steer-driven lean into a rail's bend while grinding (RiderState.grind.lean
+ *  over its most, GRIND.MAX_LEAN), + leans left; 0 otherwise
+ * @property {number} grindBalance -1..1, RiderState.grind.balance while grinding (+ falling to the left of the line);
+ *  0 otherwise
+ * @property {number} preload 0..1, how far the rider is crouched for an ollie pop (1 fully); 0 until S2 fills it
  */
 
 /** Every AnimInput field, by the type its value has. */
 export const ANIM_INPUT_FIELDS = Object.freeze({
- number: Object.freeze(['speed', 'travelDir', 'facing', 'riderSide', 'impact', 'landings', 'edge', 'skid',
-  'flipRot', 'sink']),
+ number: Object.freeze([
+  'speed',
+  'travelDir',
+  'facing',
+  'riderSide',
+  'impact',
+  'landings',
+  'edge',
+  'skid',
+  'flipRot',
+  'sink',
+  'grindLean',
+  'grindBalance',
+  'preload',
+ ]),
  boolean: Object.freeze(['wiped', 'grinding', 'braking', 'approach']),
  string: Object.freeze(['grindStyle']),
 });
@@ -361,6 +379,10 @@ export function checkAnimInput(a) {
  for (const k of ANIM_INPUT_FIELDS.number) if (!isNum(a[k])) bad.push(k + ' is not a finite number');
  for (const k of ANIM_INPUT_FIELDS.boolean) if (typeof a[k] !== 'boolean') bad.push(k + ' is not a boolean');
  if (!GRIND_STYLES.includes(a.grindStyle)) bad.push('grindStyle is not one of ' + GRIND_STYLES.join(', '));
+ for (const k of ['grindLean', 'grindBalance']) {
+  if (isNum(a[k]) && Math.abs(a[k]) > 1) bad.push(k + ' is not in -1..1');
+ }
+ if (isNum(a.preload) && (a.preload < 0 || a.preload > 1)) bad.push('preload is not in 0..1');
  return bad;
 }
 

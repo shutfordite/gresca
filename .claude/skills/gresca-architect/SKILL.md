@@ -83,6 +83,11 @@ Specs written ahead don't predict feel: one-finger flips (#60) were replaced aft
 2. One question in the round PR's **Owner verdicts needed**, with the link to try. The owner's answer goes into
    `docs/ROADMAP.md` ("Decisions"); the next round's real package removes the spike code (or replaces it).
 3. A package marked "Owner verdict needed: yes" isn't built on until the verdict is in STATUS's "Waiting on the owner".
+4. **Delegated verdicts (owner, 8 Dec, until the end of the roadmap):** the owner picks only when they say so and
+   otherwise hands verdicts to you; they give overall feedback at the roadmap's end. Spikes still join rounds with
+   their variants, but you pick in the round's own STATUS commit, with the reason in `docs/ROADMAP.md` ("Decisions"),
+   and the next round builds on it. Pick what reads on an iPad at game scale, keep what's built unless there is
+   feedback against it, and say in the round PR what you picked so the owner can overrule it.
 
 ## Reviewing a stream branch (before it joins the round)
 1. The mechanical checks: in a worktree of the branch run `node tools/review/run.mjs --base origin/main --title

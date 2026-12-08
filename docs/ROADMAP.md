@@ -246,6 +246,24 @@ D0 decides whether search covers any place or only the baked catalog.
    the Node suite and `npm run shot`) but gets no new looks; GPU-only features are not ported, and its Debt rows
    close as "won't do". G7b, G5 and G6 build on this.
 
+## Decisions (owner and coordinator, 8 Dec, Round 3)
+The owner picked the ollie and handed the other open verdicts to the coordinator until the end of this roadmap; the
+owner gives overall feedback then. Spikes still go into rounds, and the coordinator picks with the reason recorded here.
+1. **Ollie preload: A** (owner): full in 0.35 s, pop 0.6–1.15 × `JUMP_SPEED`, a tap is today's ollie; the 0.12 m
+   crouch stays. S2 makes it the game's jump (tests, the flag removed); B goes.
+2. **Deep powder pose: B, the stronger one** (coordinator): the rider is small on an iPad, and the point of the pose is
+   to read as sunk in deep snow; A is half as strong. S3 makes B the pose and removes the spike.
+3. **`CRASH_IMPACT` 26 → 15 m/s** (coordinator, the Round 1 proposal): 26 forgives a 22 m drop to flat, which makes
+   landings meaningless; 15 (about 11 m) still forgives every park jump landed on its landing. S2, with the K tests.
+4. **The play mountain's finish run is steepened to its designed 33° along the course** (coordinator): it measures
+   about 22° on the centreline (Round 3), the likely cause of "looks flat". The park's 3–13° pitch stays. S5.
+5. **Kept as built** (coordinator), none reopened without new feedback: handling after H2 (`edgeRate`,
+   `SKID_DECEL`); the powder look; Àliga with poles 20 m apart; the map picker and one-tap Credits; camera mode A as
+   the default; El Tarter's 110° dawn sun; the v1.6 park palette and K4's park look; K5's grind poses; K6's names
+   (ski slides, no "Box" prefix); "Double front flip"; El Tarter whole (watch frame time as G6 and G8 land).
+6. **Landmarks (G5): kept, no "PAS DE LA CASA" label** (coordinator): text painted on the snow doesn't fit the 3D
+   view, and the menu names the map. The painted rail and house shadows come back with the GPU's cast shadows (Debt).
+
 ## K: a real snow park (next to take, owner 26 Nov)
 Today a kicker is a launch zone (`Course.kickerAt`) with a speed gain, stamped as a bump on the procedural maps only;
 the jump is a height above whatever snow is underneath, so there is no landing to aim for and landing on a slope

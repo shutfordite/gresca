@@ -28,11 +28,6 @@ function classOfTan2(tan2) {
  return tan2 > STEEP_TAN2 ? SLOPE_CLASS.STEEP : SLOPE_CLASS.RIDEABLE;
 }
 
-/** The class of a slope in degrees (SLOPE_CLASS.RIDEABLE up to STEEP_DEG, STEEP up to CLIFF_DEG, CLIFF above). */
-export function slopeClass(deg) {
- return classOfTan2(Math.tan(deg * Math.PI / 180) ** 2);
-}
-
 /**
  * Counts the interior samples per slope class of a height grid (m, row-major, nx by ny, cell size cellM m) and
  * optionally writes their classes into `classes` (a Uint8Array of nx * ny; edge samples copy their inner neighbour).

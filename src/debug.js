@@ -16,7 +16,7 @@ import { worldFacade } from './world/fields.js';
 import { step } from './sim/step.js';
 import { emit, stepSpray, clearSpray, sprayCopies } from './sim/particles.js';
 import { simTick, snapInterpolation } from './sim/timestep.js';
-import { applyScene, SCENES } from './scenes.js';
+import { applyScene, sceneMap, SCENES } from './scenes.js';
 import { simFields } from './sim/fields.js';
 import { resetInput } from './input/input.js';
 import { inputFields } from './input/fields.js';
@@ -185,11 +185,13 @@ export function createFacade(g) {
   debug: viewDebug(g),
   // Opens a named scene (src/scenes.js) and pauses the game there (phase 'ready'): a fixed rig, place, speed and pose
   // for screenshots and for looking at one thing. Throws on an unknown name; returns the scene's note.
-  scenes: () => Object.keys(SCENES).map((name) => ({ name, note: SCENES[name].note })), // the scene names and notes
+  // the scene names, notes and the map ('test' or 'play') each is authored on
+  scenes: () => Object.keys(SCENES).map((name) => ({ name, note: SCENES[name].note, map: sceneMap(name) })),
   scene(name) {
    const api = {
     place: facade.place, set, input: facade.input, sim: facade.sim, state, frame: facade.frame,
     course: g.world.course,
+    terrain: g.world.terrain,
    };
    return applyScene(name, api);
   },

@@ -1,4 +1,6 @@
 // AnimInput (core/contracts.js): what the rider animation needs from the sim, built from RiderState and the course.
+import { GRIND } from './tuning.js';
+
 const MOVING_SPEED = 0.5;   // m/s, slower than this the direction of travel is the board heading
 const APPROACH_SPEED = 4;   // m/s, slower riders don't crouch for a kicker
 const APPROACH_M = 14;      // m before a kicker lip (along s) the rider crouches
@@ -21,6 +23,9 @@ export function createAnimInput() {
   flipRot: 0,
   sink: 0,
   grindStyle: '5050',
+  grindLean: 0,
+  grindBalance: 0,
+  preload: 0,
   where: { s: 0, d: 0, tx: 0, ty: 1 }, // scratch: the rider projected on the course
  };
 }
@@ -31,6 +36,12 @@ function isApproaching(course, s, d) {
   if (Math.abs(d - k.d) < k.halfWidth && s >= k.s - APPROACH_M && s < k.s) return true;
  }
  return false;
+}
+
+// -1..1, + leans left: sim/grind.js keeps the lean (rad), which follows the steer up to GRIND.MAX_LEAN.
+function grindLeanOf(grind) {
+ const lean = grind.lean / GRIND.MAX_LEAN;
+ return Math.max(-1, Math.min(1, lean));
 }
 
 /**
@@ -56,6 +67,9 @@ export function animInput(rider, session, course, out) {
  out.flipRot = rider.flipRot;
  out.sink = rider.sink;
  out.grindStyle = rider.grind ? rider.grind.style : '5050';
+ out.grindLean = rider.grind ? grindLeanOf(rider.grind) : 0;
+ out.grindBalance = rider.grind ? rider.grind.balance : 0;
+ out.preload = session.preload; // the ollie's crouch, 0 off ?spike=ollie
  const p = course.project(rider.x, rider.y, out.where);
  out.approach = speed > APPROACH_SPEED && isApproaching(course, p.s, p.d); // the view adds "on the snow"
  return out;

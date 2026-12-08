@@ -76,6 +76,7 @@ One row per round, added by the QA agent on the round branch.
 | baseline | 27 Nov 2026 | 1036 | 116.6 s | 96.9% | 94.4% | 96.6% | — |
 | 1 | 28 Nov 2026 | 1151 | 98.6 s (main 92.6 s on the same machine: +6.4%) | 97.2% | 94.8% | 97.1% | PASS WITH NOTES |
 | 2 | 7 Dec 2026 | 1218 | 112.4 s (main 108.4 s on the same quiet machine, two runs each: +3.7%) | 96.8% | 94.8% | 96.9% | BLOCK (K4 code-map row) |
+| 3 | 7 Dec 2026 | 1261 | 122.7 s mean of 113.9 / 131.5 s (main 140.5 s, 135.3 / 145.8 s, on the same noisy 2-core machine about 1.8× slower: −12.7%, about 95 s scaled to Round 2's) | 96.9% | 95.1% | 97.2% | PASS WITH NOTES |
 
 Baseline notes: the slowest files are `scenes` (13.8 s), `camera-follows-mode` (12.3 s), `air-controls` (8.9 s),
 `camera` (7.9 s) and `tap-rider` (7.2 s); the slowest test is the look-back check in every camera mode (5.2 s). The
@@ -93,3 +94,12 @@ file back at 3.5 s. `scenes` grew 12 s to 13.6 s (two K5 scenes). Lines fell 0.4
 `trick-names.js` and `hud.js`) and `src/view/look/` (93% to 90%: K4's `checkPark` with a missing or partial
 `park`). Rotated runs pass; no flaky test in four runs.
 
+Round 3 notes: under the budget and the 5% line, paid by TH3: `scenes` 16.6 / 17.1 s to 6.7 / 7.3 s on main vs the
+round (one game per rotation), `grind-names` to about 0.8 s. `air-controls` (9.3 / 11.1 s, a `load()` per test and
+per loop case) is now the slowest file. Branches rose in `src/ui/` (94 to 97%), `src/view/look/` (90 to 95%) and
+`src/core/`; `src/sim/` fell (lines 100 to 99%, branches 98 to 97%: the ollie spike's `preloadStep` in `jump.js`,
+untested by design) and `src/` branches 95 to 94% (`scenes.js` rail-point walk past the first segment). G5's
+removed asserts in `gl-terrain`, `gl-shadow` and `gl-resilience` went with their code (`bakePaint`, `paintShadows`,
+the paint texture); the `gl-resilience` bound tightened /4 to /16. New `gl/landmark-mesh.js` at 99% or more. Each
+package's key test fails with its `src/` change reverted (R3-anim `contracts`, S5 `map-loader`, G5 `gl-landmarks`,
+S3 `rider-preload`). Rotated runs pass; no flaky test in four runs.
