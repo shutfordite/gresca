@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import { load } from './harness.js';
 
 // The rows of the controls table, read through the façade.
+// One game serves every case below (ready() puts it back on the slope), so the file loads two, not one per case.
+const shared = await load();
 const row = async (device, action) => {
- const bindings = (await load()).state().bindings;
+ const bindings = shared.state().bindings;
  return bindings.find((b) => b.device === device && b.action === action);
 };
 const TAP = await row('touch', 'camera');
@@ -21,8 +23,13 @@ const up = (h, t = 0, id = 1) => finger(h).fire('pointerup', { pointerId: id, ti
 const steer = (h) => { const i = h.state().input; return [i.left, i.right, i.brake, i.lookBack]; };
 
 // A game riding on the test slope with the camera settled, and where the rider is on screen (CSS px, its centre).
-async function ready(opts) {
- const h = await load(opts);
+// A case that reads the camera label's own state asks for { fresh: true }: the label keeps what an earlier case showed.
+async function ready({ fresh } = {}) {
+ const h = fresh ? await load() : shared;
+ if (!fresh) { // the shared game: lift every finger and go back to camera A (a new game starts there)
+  h.resetInput();
+  h.set({ cameraMode: 'A' });
+ }
  h.place({ s: 500, vx: 0, vy: 6 });
  h.frames(10);
  const box = h.debug.riderBox();
@@ -54,7 +61,7 @@ describe('tap the rider', () => {
  });
 
  it('shows the new view\'s name in the label, and the label is not showing before', async () => {
-  const { h, cx, cy } = await ready();
+  const { h, cx, cy } = await ready({ fresh: true });
   assert.ok(!h.el('cam-label').classList.contains('show'));
   down(h, cx, cy, 0);
   up(h, 80);
@@ -173,7 +180,7 @@ describe('touches elsewhere are unchanged', () => {
 
 describe('the C key', () => {
  it('cycles the camera, once per press, and drives no input', async () => {
-  const h = await load();
+  const h = await ready().then((r) => r.h);
   h.fire('keydown', { key: 'c' });
   h.fire('keyup', { key: 'c' });
   assert.equal(h.state().cameraMode, 'B');
@@ -196,7 +203,7 @@ describe('the table and the Controls screen', () => {
  });
 
  it('lists both on the Controls screen', async () => {
-  const h = await load();
+  const h = shared;
   const html = h.el('ctl-body').innerHTML;
   assert.ok(html.includes('data-device="touch" data-action="camera"'));
   assert.ok(html.includes('data-device="keyboard" data-action="camera"'));

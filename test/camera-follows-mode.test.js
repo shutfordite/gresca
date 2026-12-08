@@ -6,6 +6,10 @@ import { load } from './harness.js';
 import { CAM_MODES } from '../src/core/config.js';
 
 const DT = 1 / 60; // s per frame
+// The look swing has a 0.35 s time constant and snaps within 1e-3 of its end (about 2.4 s): 80 frames of 1/30 s (2.7 s)
+// are enough, where 200 frames of 1/60 s drew twice as many.
+const LOOK_FRAMES = 80;
+const LOOK_DT = 1 / 30;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
 
 // A rider at speed on the empty practice stretch, the camera settled for a second (60 frames), in the mode (id).
@@ -69,7 +73,7 @@ describe('the camera follows the mode', () => {
  });
 
  it('eases to a new mode over about 0.4 s, with no snap', async () => {
-  const h = await ridden('A');
+  const h = await ridden('A', {}, shared);
   h.game.setCameraMode('B');
   const backs = [];
   for (let i = 0; i < 90; i++) {
@@ -84,14 +88,14 @@ describe('the camera follows the mode', () => {
  });
 
  it('does not ease while paused (dt 0)', async () => {
-  const h = await ridden('A');
+  const h = await ridden('A', {}, shared);
   h.game.setCameraMode('C');
   h.frames(5, 0);
   assert.equal(h.state().camera.back, 10);
  });
 
  it('goes round A, B, C and back to A, ending where A was', async () => {
-  const h = await ridden('A');
+  const h = await ridden('A', {}, shared);
   const before = h.state().camera.back;
   for (let i = 0; i < 3; i++) {
    h.game.cycleCamera();
@@ -102,15 +106,17 @@ describe('the camera follows the mode', () => {
   assert.equal(h.state().camera.fov, 1.15);
  });
 
- it('keeps looking back working in every mode: the view turns round and comes home', async () => {
-  for (const mode of CAM_MODES) {
+ it('keeps looking back working in modes A and C: the view turns round and comes home', async () => {
+  // Modes A and C, the nearest and the farthest camera: the look-back swing does not read the mode's numbers
+  // (view/camera.js), and B lies between them. The slope-follow check below still runs in every mode.
+  for (const mode of [CAM_MODES[0], CAM_MODES[2]]) {
    const h = await ridden(mode.id, {}, shared);
    const home = h.state().camera.heading;
    h.input({ lookBack: 1 });
-   h.frames(200, DT);
+   h.frames(LOOK_FRAMES, LOOK_DT);
    assert.equal(h.state().camera.look, 1, mode.id + ' looks back');
    h.input({ lookBack: 0 });
-   h.frames(200, DT);
+   h.frames(LOOK_FRAMES, LOOK_DT);
    assert.equal(h.state().camera.look, 0, mode.id + ' comes home');
    assert.ok(Math.abs(Math.sin(h.state().camera.heading - home)) < 0.2, mode.id + ' faces down the slope again');
   }
