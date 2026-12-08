@@ -7,7 +7,7 @@ import { load } from './harness.js';
 
 const NAMES = ['ride-board', 'ride-ski', 'carve-board', 'carve-ski', 'brake',
  'switch-ski-left', 'switch-ski-right', 'kicker-air', 'flip', 'grind',
- 'grind-boardslide', 'grind-lipslide'];
+ 'grind-boardslide', 'grind-lipslide', 'behind-tree'];
 const PARK_NAMES = ['park-jump-m', 'park-rail-kink', 'park-box']; // on the play mountain's park (map 'play')
 const ROTATIONS = [0, 37]; // deg: the default placement and an arbitrary one (always checked, with npm test alone)
 
@@ -25,6 +25,7 @@ const EXPECT = {
  'grind': (s) => s.grinding,
  'grind-boardslide': (s) => s.grinding && s.grind.style === 'boardslide',
  'grind-lipslide': (s) => s.grinding && s.grind.style === 'lipslide',
+ 'behind-tree': (s) => s.rig === 'board' && s.speed > 2 && s.z === 0,
 };
 
 describe('scenes', () => {
