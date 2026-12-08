@@ -43,12 +43,12 @@ export function resetDerived(rider) {
 /**
  * A new session: phase ('load' | 'ready' | 'run' | 'done'), score (points), time (s since the drop), crashes (count),
  * rig ('board' | 'ski'), stance ('regular' | 'goofy') and events (the SimEvents of the latest step; the array is
- * reused, so subscribers copy what they keep), ollie (spike: 0 off, 1 variant A, 2 variant B; set by the boot) and
- * preload (0..1, the ollie spike's crouch).
+ * reused, so subscribers copy what they keep) and
+ * preload (0..1, the ollie's crouch).
  */
 export function createSession() {
  return {
-  phase: 'load', score: 0, time: 0, crashes: 0, rig: 'board', stance: 'regular', ollie: 0, preload: 0, events: [],
+  phase: 'load', score: 0, time: 0, crashes: 0, rig: 'board', stance: 'regular', preload: 0, events: [],
  };
 }
 

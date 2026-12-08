@@ -69,7 +69,7 @@ test('lean follows the edge', async (t) => {
     const out = createAnimInput();
     const rider = { vx: 0, vy: -10, heading: -Math.PI / 2, crashTimer: 0, grind: null, isBraking: false,
       landingSpeed: 0, landings: 0, edge: 0.4, skid: 3, flipRot: 0, x: 0, y: 0 };
-    const course = { kickers: [], project: (x, y, o) => Object.assign(o, { s: 0, d: 0 }) };
+    const course = { kickers: [], features: { jumps: [], rails: [] }, project: (x, y, o) => Object.assign(o, { s: 0, d: 0 }) };
     animInput(rider, { rig: 'ski', stance: 'regular' }, course, out);
     assert.equal(out.edge, 0.4);
     assert.equal(out.skid, 3);
