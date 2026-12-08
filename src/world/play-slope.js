@@ -31,8 +31,8 @@ const ROLL_LONG = Object.freeze({ amp: 0.07, wavelengthM: 61 * 2 * Math.PI }); /
 const ROLL_SHORT = Object.freeze({ amp: 0.04, wavelengthM: 23 * 2 * Math.PI }); // m/m, small bumps
 // A flatter run-out near the finish: centre y (m), half width (m), and how much gradient it takes off (m/m).
 const RUNOUTS = Object.freeze([
-// A narrow run-out below the steep run: the old one (y 2270, w 100, cut 0.44) reached up to y 2120 and took the centreline
- // from 33 to about 22 degrees.
+ // A narrow run-out below the steep run: the old one (y 2270, w 100, cut 0.44) reached up to y 2120 and took
+ // the centreline from 33 to about 22 degrees.
  Object.freeze({ y: 2300, w: 38, cut: 0.5 }), // the finish run-out
 ]);
 
