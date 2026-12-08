@@ -83,6 +83,20 @@ describe('scenes', () => {
   assert.equal(g.state().phase, 'ready');
  });
 
+ it('a tap on a ?scene= rides on from the scene; Drop in later starts from the top', async () => {
+  const g = await load({ scene: 'kicker-air' });
+  const held = g.state();
+  g.el('c').fire('pointerdown', { clientX: 195, clientY: 600 });
+  const on = g.state();
+  assert.equal(on.phase, 'run');
+  for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'heading']) assert.equal(on[k], held[k], k);
+  g.el('c').fire('pointerdown', { clientX: 195, clientY: 600 }); // later taps are steering, not a restart
+  assert.equal(g.state().x, held.x);
+  g.el('go').fire('click'); // Drop in (after a finish or Back to menu) is a new run from the top
+  assert.equal(g.state().z, 0);
+  assert.ok(g.state().speed < held.speed);
+ });
+
  it('without a scene the boot is the normal menu', async () => {
   const g = await load();
   assert.equal(g.state().speed, 0);

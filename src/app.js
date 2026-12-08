@@ -112,6 +112,7 @@ export function createGame(env) {
  const bus = createEventBus(); // SimEvents out of the sim, to ui/, view/ and the façade (core/events.js)
  const hud = createHud();
  const startVelocity = { x: 0, y: 0 }; // m/s, scratch for startRun()
+ let sceneHeld = false; // a ?scene= is open, paused, and the first tap rides on from it (holdScene, rideOn)
  const inputLog = createInputLog();
  // What simTick() reads and writes (sim/timestep.js): step(state, input, world, dt) and the event bus.
  // gradient (also the fall line's out), where (the rider on the course) and near (trees near the rider): scratch,
@@ -294,11 +295,29 @@ export function createGame(env) {
    warn: env.warn || (() => {}),
   }, view, scene);
   showMenu();
-  if (env.scene) facade.scene(env.scene); // ?scene=<name> (src/scenes.js): open that scene, paused
+  if (env.scene) holdScene(env.scene);
+ }
+
+ // ?scene=<name> (src/scenes.js): open that scene paused, with no panel over it; a tap on the game rides on from it.
+ function holdScene(name) {
+  facade.scene(name);
+  sceneHeld = true;
+  requestDraw();
+ }
+
+ // Ride on from a held scene: the run starts where the scene put the rider, at its speed and in the air if it was.
+ function rideOn() {
+  if (!sceneHeld) return;
+  sceneHeld = false;
+  session.phase = 'run';
+  ui.msg.hidden = true;
+  timestep.acc = 0;
+  snapInterpolation(timestep, rider);
  }
 
  // The start screen over the rider at the top: after the boot, and for Back to menu in the pause panel.
  function showMenu() {
+  sceneHeld = false;
   hud.paused = false;
   session.phase = 'ready';
   placeAtStart();
@@ -326,6 +345,7 @@ export function createGame(env) {
   onCamera: cycleCamera,
  });
  ui.go.addEventListener('click', startRun);
+ ui.canvas.addEventListener('pointerdown', rideOn); // a held ?scene= rides on at the first tap
  loadStance(session, env, look.rider.stanceStorageKey);
  bindMenu(ui, session, env, hud, look.rider.stanceStorageKey);
  env.setTimeout(boot, BOOT_DELAY_MS);
