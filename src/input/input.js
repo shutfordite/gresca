@@ -6,18 +6,19 @@
 // input.flip, -1..1, + front flip; brake and look back are ground-only.
 import {
  BRAKE_SWIPE_PX, LOOK_BACK_SWIPE_PX, KEY_SLOTS, FLIP_KEYS, FLIP_DEAD_ZONE_PX, FLIP_FULL_RATE_PX, RIDER_TAP_MAX_PX,
- RIDER_TAP_MAX_MS, RIDER_BOX_MIN_PX,
+ RIDER_TAP_MAX_MS, RIDER_BOX_MIN_PX, ANALOG_HOLD, ANALOG_DEAD_PX, ANALOG_FULL_PX, ANALOG2_FULL_FRAC,
 } from './bindings.js';
 
 /**
  * A new InputState (core/contracts.js): left, right, brake (0 or 1, what the rider is told), jump (0 or 1, a one-shot
  * request the physics clears), both (true while both sides are held); pre-added for S1: steer (-1..1), jumpHeld,
  * jumpPressed (0 or 1, set with jump, cleared by the sim with it), flip, spin (-1..1, 0 for now). Plus the
- * bookkeeping behind them: air, pointers (Map id -> {x0, y0, y, t0, side, brake, look, rider}) and keys
+ * bookkeeping behind them: air, pointers (Map id -> {x0, y0, x, y, hw, t0, side, brake, look, rider}) and keys
  * {L, R, B, J, K, U, D} (1 while held; U and D are the flip keys).
  */
-export function createInput() {
+export function createInput(opts = {}) {
  return {
+  spike: (opts && opts.spike) || '', // '', 'analog' or 'analog2': touch steering variants under test (S1 spike)
   left: 0, right: 0, brake: 0, jump: 0, both: false, steer: 0, jumpHeld: false, jumpPressed: 0, flip: 0, spin: 0,
   lookBack: 0,
   air: false, // bookkeeping: true while the rider is airborne (setAirborne)
@@ -72,6 +73,17 @@ function currentFlip(input) {
  return Math.abs(fingers) > Math.abs(keys) ? fingers : keys;
 }
 
+// Spike: the analog steer one finger asks for, -1..1 (0 for none). 'analog': how far it has slid sideways since it
+// touched down, past a small dead zone; a finger that has not slid steers by its half at ANALOG_HOLD. 'analog2': its
+// distance from the screen's centre line, full at ANALOG2_FULL_FRAC of the width.
+function analogOf(p, spike) {
+ if (spike === 'analog2') return Math.max(-1, Math.min(1, (p.x - p.hw) / (ANALOG2_FULL_FRAC * 2 * p.hw)));
+ const dx = p.x - p.x0;
+ const slid = Math.abs(dx) - ANALOG_DEAD_PX;
+ if (slid <= 0) return p.side * ANALOG_HOLD;
+ return Math.sign(dx) * Math.min(1, slid / (ANALOG_FULL_PX - ANALOG_DEAD_PX));
+}
+
 /**
  * Combines the held pointers and keys into input.left, right, brake, lookBack and flip; both sides pressed together
  * request a jump. On the ground a finger dragged down brakes and one dragged up looks back, and flip is 0; in the
@@ -83,6 +95,7 @@ export function applyInput(input) {
  let r = input.keys.R;
  let b = air ? 0 : input.keys.B;
  let k = input.keys.K;
+ let analog = 0; // spike: the steering finger's analog steer with the largest size
  for (const p of input.pointers.values()) {
   if (p.rider) continue; // a finger on the rider only taps (or turns into a gesture once it moves): it does not steer
   if (p.look && !air) { // a look-back finger only turns the camera: steering it too would turn the rider all the while
@@ -91,6 +104,10 @@ export function applyInput(input) {
   }
   if (p.side < 0) l = 1;
   else r = 1;
+  if (input.spike) {
+   const a = analogOf(p, input.spike);
+   if (Math.abs(a) > Math.abs(analog)) analog = a;
+  }
   if (p.brake && !air) b = 1;
 }
  if (l && r && !input.both && !air) requestJump(input);
@@ -101,6 +118,13 @@ export function applyInput(input) {
  input.right = fingerFlip ? 0 : r;
  input.brake = b;
  input.steer = fingerFlip ? 0 : r - l;
+ // Spike: one side's fingers only, no steering key: the finger's analog steer (the sim reads input.steer when it is
+ // not 0, else left and right, so those follow it).
+ if (input.spike && !fingerFlip && !(l && r) && !input.keys.L && !input.keys.R) {
+  input.steer = analog;
+  input.left = analog < 0 ? 1 : 0;
+  input.right = analog > 0 ? 1 : 0;
+ }
  input.lookBack = k;
  input.jumpHeld = input.both || !!input.keys.J;
 }
@@ -125,7 +149,7 @@ export function onRider(box, px, py) {
  */
 export function pointerDown(input, id, px, py, halfWidth, t = 0, startsOnRider = false) {
  input.pointers.set(id, {
-  x0: px, y0: py, y: py, t0: t, side: sideOf(px, halfWidth), brake: false, look: false, rider: startsOnRider,
+  x0: px, y0: py, x: px, y: py, hw: halfWidth, t0: t, side: sideOf(px, halfWidth), brake: false, look: false, rider: startsOnRider,
  });
  applyInput(input);
 }
@@ -140,6 +164,8 @@ export function pointerMove(input, id, px, py, halfWidth) {
  if (!p) return false;
  const dy = py - p.y0;
  p.y = py;
+ p.x = px;
+ p.hw = halfWidth;
  if (p.rider) {
   if (Math.hypot(px - p.x0, dy) < RIDER_TAP_MAX_PX) return false;
   p.rider = false;
