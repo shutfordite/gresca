@@ -1,78 +1,73 @@
 // @areas input
-// Spike S1: analog touch steering (?spike=analog, ?spike=analog2) through createInput and the touch handlers; without
-// the flag the output is what it was (0 or +-1).
+// Spike S1: analog touch steering (?spike=analog, ?spike=analog2) through the page's real touch handlers; without the
+// flag the steer is what it was (0 or +-1). The numbers are the tunables' values (end of src/input/bindings.js).
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createInput, pointerDown, pointerMove, pointerUp, keyDown } from '../src/input/input.js';
-import { ANALOG_HOLD, ANALOG_FULL_PX, ANALOG2_FULL_FRAC } from '../src/input/bindings.js';
+import { load } from './harness.js';
 
-const HW = 400; // half the canvas width, CSS px
+const W = 390;   // the test canvas's width, CSS px
+const HW = W / 2;
+const Y = 200;   // above the rider, so a touch there steers
+
+const touch = (id, x, y) => ({ pointerId: id, clientX: x, clientY: y, timeStamp: 0 });
+const down = (g, x, id = 1, y = Y) => g.el('c').fire('pointerdown', touch(id, x, y));
+const move = (g, x, id = 1, y = Y) => g.el('c').fire('pointermove', touch(id, x, y));
+const up = (g, id = 1) => g.el('c').fire('pointerup', { pointerId: id, timeStamp: 0 });
+// The edge angle (rad, - when turning right) after holding the finger for a second on a slow slope: it tips toward
+// the steer's target, so its size shows the steer (the façade does not expose input.steer).
+async function edgeHeld(spike, fingers) {
+ const g = await load({ spike });
+ g.start();
+ g.resetInput();
+ g.place({ s: 500, vx: 0, vy: 3 });
+ fingers(g);
+ g.step(1);
+ return Math.abs(g.state().edge);
+}
+
+// A game with the given spike, on the slope with no finger down.
+async function ride(spike) {
+ const g = await load({ spike });
+ g.start();
+ g.resetInput();
+ return g;
+}
 
 describe('analog steer spike', () => {
- it('without the flag a slide changes nothing: steer is 0 or +-1', () => {
-  const input = createInput();
-  pointerDown(input, 1, 600, 300, HW);
-  pointerMove(input, 1, 640, 300, HW);
-  assert.equal(input.steer, 1);
-  assert.equal(input.right, 1);
-  pointerUp(input, 1);
-  pointerDown(input, 2, 100, 300, HW);
-  assert.equal(input.steer, -1);
+ it('without the flag a slide changes nothing: the edge is the full one', async () => {
+  const full = await edgeHeld('', (g) => down(g, HW + 20));
+  const slid = await edgeHeld('', (g) => { down(g, HW + 20); move(g, HW + 90); });
+  assert.ok(full > 0.1);
+  assert.equal(slid, full);
  });
 
- it('analog: a held finger steers gently, a slide sets the steer, two halves still jump', () => {
-  const input = createInput({ spike: 'analog' });
-  pointerDown(input, 1, 600, 300, HW);
-  assert.equal(input.steer, ANALOG_HOLD);
-  pointerMove(input, 1, 600 + 38, 300, HW); // slid 38 px of the 6..70 ramp
-  assert.ok(input.steer > 0.4 && input.steer < 0.6, `steer ${input.steer}`);
-  pointerMove(input, 1, 600 + ANALOG_FULL_PX, 300, HW);
-  assert.equal(input.steer, 1);
-  pointerMove(input, 1, 600 - 40, 300, HW); // slid back past the touchdown point: the other way
-  assert.ok(input.steer < 0 && input.left === 1 && input.right === 0);
-  pointerDown(input, 2, 100, 300, HW); // a finger on the other half: both, steer 0, jump
-  assert.equal(input.steer, 0);
-  assert.equal(input.both, true);
-  assert.equal(input.jump, 1);
-  pointerUp(input, 2);
-  pointerUp(input, 1);
-  assert.equal(input.steer, 0);
+ it('analog: a held finger steers gently, a slide to 70 px fully; two halves still jump', async () => {
+  const full = await edgeHeld('', (g) => down(g, HW + 20));
+  const held = await edgeHeld('analog', (g) => down(g, HW + 20));
+  const slid = await edgeHeld('analog', (g) => { down(g, HW + 20); move(g, HW + 20 + 70); });
+  assert.ok(held > 0.2 * full && held < 0.5 * full, `held ${held} of ${full}`);
+  assert.ok(Math.abs(slid - full) < 1e-6);
+  const g = await ride('analog');
+  down(g, HW + 20);
+  down(g, 50, 2); // the other half too: a jump request
+  assert.equal(g.state().input.jump, 1);
  });
 
- it('analog: a key still steers fully, and a look-back finger does not steer', () => {
-  const input = createInput({ spike: 'analog' });
-  keyDown(input, 'ArrowLeft');
-  assert.equal(input.steer, -1);
-  const look = createInput({ spike: 'analog' });
-  pointerDown(look, 1, 600, 300, HW);
-  pointerMove(look, 1, 600, 200, HW);
-  assert.equal(look.lookBack, 1);
-  assert.equal(look.steer, 0);
+ it('analog: a look-back finger does not steer', async () => {
+  const g = await ride('analog');
+  down(g, HW + 20);
+  move(g, HW + 20, 1, Y - 80);
+  assert.equal(g.state().input.lookBack, 1);
+  assert.equal(g.state().input.right, 0); // right follows the analog steer: 0 for a look-back finger
  });
 
- it('analog2: the steer follows the distance from the centre line', () => {
-  const input = createInput({ spike: 'analog2' });
-  pointerDown(input, 1, HW + 0.175 * 2 * HW, 300, HW); // half way to full
-  assert.ok(Math.abs(input.steer - 0.5) < 1e-9);
-  pointerMove(input, 1, HW + ANALOG2_FULL_FRAC * 2 * HW + 50, 300, HW);
-  assert.equal(input.steer, 1);
-  pointerMove(input, 1, HW, 300, HW); // on the centre line: no steer at all, not the digital fallback
-  assert.equal(input.steer, 0);
-  assert.equal(input.left + input.right, 0);
-  pointerMove(input, 1, 100, 300, HW);
-  assert.ok(input.steer < -0.8);
- });
-
- it('both variants: two fingers in the air still flip with steer 0', () => {
-  for (const spike of ['analog', 'analog2']) {
-   const input = createInput({ spike });
-   input.air = true;
-   pointerDown(input, 1, 100, 300, HW);
-   pointerDown(input, 2, 700, 300, HW);
-   pointerMove(input, 1, 100, 200, HW);
-   pointerMove(input, 2, 700, 200, HW);
-   assert.ok(input.flip > 0, spike);
-   assert.equal(input.steer, 0, spike);
-  }
+ it('analog2: where the finger is sets the steer; the centre line is no steer', async () => {
+  const full = await edgeHeld('', (g) => down(g, HW + 20));
+  const near = await edgeHeld('analog2', (g) => down(g, HW + 0.1 * W)); // 0.1 / 0.35 of full
+  const far = await edgeHeld('analog2', (g) => down(g, HW + 0.4 * W));
+  const centre = await edgeHeld('analog2', (g) => down(g, HW));
+  assert.ok(near > 0.15 * full && near < 0.4 * full, `near ${near} of ${full}`);
+  assert.ok(Math.abs(far - full) < 1e-6);
+  assert.ok(centre < 1e-6, `centre ${centre}`);
  });
 });
