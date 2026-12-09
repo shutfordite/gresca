@@ -7,7 +7,7 @@
   additive (checked against the previous version in `test/fixtures/` by `test/hanga-v14.test.js`), and write
   `docs/art/HANGA-v<version>.md`. After a new version, re-sync the claude.ai design canvas copy (`docs/STATUS.md`).
 - `gresca-rider-anim.js` (stream S3): pure maths on top of the spec. Bump its header version on behaviour
-  changes. Tests: `test/rider-anim.test.js`.
+  changes. Tests: `test/rider-anim.test.js`. Deep powder pose: always on at `AnimInput.sink > 0` (full at 0.5 m), no flag.
 - Don't open the PNGs in `docs/art/` unless the package is about how the rider looks.
 
 ## Code map

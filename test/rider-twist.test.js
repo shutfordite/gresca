@@ -119,7 +119,11 @@ test('no NaN for every pose and yaw', () => {
 });
 
 test('along the recorded traces the twist stays within the clamp', async (t) => {
- const course = { kickers: [], project: (x, y, out) => Object.assign(out, { s: 0, d: 0 }) };
+ const course = {
+  kickers: [],
+  features: { jumps: [], rails: [] },
+  project: (x, y, out) => Object.assign(out, { s: 0, d: 0 }),
+ };
  for (const name of traceNames()) {
   await t.test(name, () => {
    const tr = loadTrace(name);

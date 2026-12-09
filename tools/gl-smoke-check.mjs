@@ -32,7 +32,7 @@ export function judgeFrame(pixels) {
 
 /**
  * Judges what the page reported for one scene: the renderer in use, lost contexts, page errors and the frame.
- * report: {renderer: {name, fallback, losses}, errors: [message], pixels}.
+ * report: {renderer: {name, fallback, losses}, errors: [message], pixels, overlayInk (pixels drawn on the 2D canvas)}.
  * Returns a list of problems, empty when the scene is fine.
  */
 export function judgeScene(report) {
@@ -45,6 +45,8 @@ export function judgeScene(report) {
  if (r.name === 'gl') {
   const frame = judgeFrame(report.pixels || []);
   if (!frame.ok) problems.push(frame.problem);
+  // G6: the GPU draws the rider and spray in its own scene, so the 2D canvas over it stays empty
+  if (report.overlayInk) problems.push(`the 2D canvas over the GPU has ${report.overlayInk} drawn pixels`);
  }
  return problems;
 }

@@ -13,6 +13,7 @@
 | Terrain heights, layers, sampling | `terrain.js`, `noise.js` | `terrain`, `build` |
 | The procedural test slope's course (centreline, finish, kickers, rails); `createGridCourse`, the `Course` (s, d) | `course.js` (interface in `core/contracts.js`) | `course`, `sim`, `park`, `physics`, `golden` |
 | The play mountain (the map the game opens on) and which map loads (`?map=test`, `MAPS`; ADR 0009): pitches per park line, straight centreline through the park, no kickers | `play-slope.js`, `build.js`, `src/main.js` | `play-slope`, `frame`, `terrain` |
+| (finish run) | The finish run is 33 degrees on the centreline from y 2090 to about 2240; the run-out (`RUNOUTS`) is narrow and starts at y 2260. A wide cut once took it to 22 degrees (`play-slope.test.js` holds 30 to 36) | `play-slope` |
 | **The park (K1, ADR 0012)**: jump snow shapes (takeoff cubic to the lip angle, table or gap, knuckle, landing parabola into the base snow, run-out, groomed sidewalls, the mega ramp's drop-in) | `park/jump-shape.js` | `park-shapes`, `park-play` |
 | Sizing a jump from its size, lip speed and slope: the landing catches a rider at `designSpeed` (horizontal speed at the lip) in its middle third, flown with the sim take-off model of K2; the roadmap's size table (`sizeSpec`) | `park/jump-design.js` | `park-shapes` |
 | Rail and box lines (straight, down, flat-down, down-flat-down, flat-down-flat, rainbow, C, S; flat, down, kinked, rainbow boxes) as `{s, d, h}` polylines, 0.3 to 1.5 m high | `park/rail-shapes.js` | `park-shapes` |

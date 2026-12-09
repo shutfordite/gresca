@@ -3,7 +3,7 @@
 // backflip, Up/W and Down/S the same on keys; one finger never flips; on the ground flip is 0 and a drag brakes or
 // looks back. The hints teach it for 3 jumps.
 // All through the façade and the page's real handlers.
-import { describe, it } from 'node:test';
+import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './harness.js';
 import { SWIPE_PX } from '../src/core/config.js';
@@ -15,6 +15,15 @@ const FULL = SWIPE_PX * 3.5; // CSS px of drag for the full rate
 async function onSnow(store) {
  const g = await load({ store });
  g.start();
+ return g;
+}
+
+// The same game back on the snow with every finger and key lifted (place() clears the run; resetInput() the flip and
+// look-back state it leaves, one step the air flag), so a describe loads one game, not one per case.
+function fresh(g) {
+ g.resetInput();
+ g.place();
+ g.step(0.01); // the air flag follows the rider after a step: a case that ended in the air must not leak it
  return g;
 }
 
@@ -44,8 +53,10 @@ const hintsShown = (g) => !g.el('air-hints').hidden;
 const saved = (g) => g.run("localStorage.getItem('gresca-hints')");
 
 describe('flip input', () => {
+ let game;
+ before(async () => { game = await onSnow(); });
  it('both fingers dragged up in the air are a front flip, analog with the distance, and holding keeps it', async () => {
-  const g = await onSnow();
+  const g = fresh(game);
   jumpUp(g);
   both(g, 'pointerdown', 500);
   both(g, 'pointermove', 500 - DEAD);
@@ -61,7 +72,7 @@ describe('flip input', () => {
  });
 
  it('both fingers dragged down in the air are a backflip and do not brake', async () => {
-  const g = await onSnow();
+  const g = fresh(game);
   jumpUp(g);
   both(g, 'pointerdown', 300);
   both(g, 'pointermove', 300 + 3 * FULL);
@@ -69,7 +80,7 @@ describe('flip input', () => {
  });
 
  it('the rate follows the smaller of the two drags, so both fingers must move', async () => {
-  const g = await onSnow();
+  const g = fresh(game);
   jumpUp(g);
   both(g, 'pointerdown', 500);
   both(g, 'pointermove', 500 - 3 * FULL, 500);
@@ -80,7 +91,7 @@ describe('flip input', () => {
 
  it('one finger dragged in the air does not flip, whichever way; held still it spins', async () => {
   for (const [x, dir] of [[LEFT_X, -1], [LEFT_X, 1], [RIGHT_X, -1], [RIGHT_X, 1]]) {
-   const g = await onSnow();
+   const g = fresh(game);
    jumpUp(g);
    finger(g, 'pointerdown', 500, 1, x);
    finger(g, 'pointermove', 500 + dir * 3 * FULL, 1, x);
@@ -91,7 +102,7 @@ describe('flip input', () => {
  });
 
  it('fingers dragged in opposite directions do not flip', async () => {
-  const g = await onSnow();
+  const g = fresh(game);
   jumpUp(g);
   both(g, 'pointerdown', 500);
   both(g, 'pointermove', 500 - 3 * FULL, 500 + 3 * FULL);
@@ -101,7 +112,7 @@ describe('flip input', () => {
  });
 
  it('two fingers on the same half do not flip', async () => {
-  const g = await onSnow();
+  const g = fresh(game);
   jumpUp(g);
   finger(g, 'pointerdown', 500, 1, LEFT_X);
   finger(g, 'pointerdown', 500, 2, LEFT_X + 20);
@@ -111,7 +122,7 @@ describe('flip input', () => {
  });
 
  it('while both fingers flip there is no spin and no jump request; one finger held afterwards spins', async () => {
-  const g = await onSnow();
+  const g = fresh(game);
   jumpUp(g);
   both(g, 'pointerdown', 500);
   both(g, 'pointermove', 500 - FULL);
@@ -125,14 +136,14 @@ describe('flip input', () => {
  });
 
  it('both fingers held still in the air are not a flip', async () => {
-  const g = await onSnow();
+  const g = fresh(game);
   jumpUp(g);
   both(g, 'pointerdown', 500);
   assert.equal(flip(g), 0);
  });
 
  it('on the ground flip is 0, a drag down brakes and a drag up looks back, as before', async () => {
-  const g = await onSnow();
+  const g = fresh(game);
   finger(g, 'pointerdown', 300);
   finger(g, 'pointermove', 300 + 3 * FULL);
   assert.deepEqual([flip(g), g.state().input.brake, g.state().input.lookBack], [0, 1, 0]);
@@ -144,7 +155,7 @@ describe('flip input', () => {
  });
 
  it('a drag made on the ground does not flip at take-off, and an air drag does not look back at landing', async () => {
-  const g = await onSnow();
+  const g = fresh(game);
   finger(g, 'pointerdown', 300);
   finger(g, 'pointermove', 300 + 200); // braking
   jumpUp(g);
@@ -160,7 +171,7 @@ describe('flip input', () => {
 
  it('Up and W flip forward, Down and S back, only in the air', async () => {
   for (const [key, want] of [['ArrowUp', 1], ['w', 1], ['ArrowDown', -1], ['s', -1]]) {
-   const g = await onSnow();
+   const g = fresh(game);
    g.input({ jump: 1 });
    g.step(0.05);
    g.fire('keydown', { key });
@@ -175,7 +186,7 @@ describe('flip input', () => {
  });
 
  it('Down and S still brake on the ground, B looks back, and Space jumps', async () => {
-  const g = await onSnow();
+  const g = fresh(game);
   g.fire('keydown', { key: 's' });
   assert.equal(g.state().input.brake, 1);
   g.fire('keyup', { key: 's' });
@@ -218,9 +229,10 @@ describe('air hints', () => {
 });
 
 describe('Controls screen', () => {
+ let g;
+ before(async () => { g = await load(); });
  it('lists the flips, the pause row and the hint arrows', async () => {
-  const g = await load();
-  const html = g.el('ctl-body').innerHTML;
+   const html = g.el('ctl-body').innerHTML;
   for (const device of ['touch', 'keyboard']) {
    for (const action of ['flip-front', 'flip-back']) {
     assert.ok(html.includes('data-device="' + device + '" data-action="' + action + '"'), device + ' ' + action);
@@ -232,8 +244,7 @@ describe('Controls screen', () => {
  });
 
  it('the flip rows follow the table: keys, and the drag distances against the swipes', async () => {
-  const g = await load();
-  const row = (device, action) => g.state().bindings.find((b) => b.device === device && b.action === action);
+   const row = (device, action) => g.state().bindings.find((b) => b.device === device && b.action === action);
   assert.deepEqual(row('keyboard', 'flip-front').keys, ['ArrowUp', 'w']);
   assert.deepEqual(row('keyboard', 'flip-back').keys, ['ArrowDown', 's']);
   assert.equal(row('touch', 'flip-front').minPx, SWIPE_PX);

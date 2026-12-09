@@ -15,7 +15,8 @@ import { load } from './harness.js';
 //    state without its DOM binding, and the Look and its Hanga factory, view/look/look.js and hanga.js, which read no
 //    game state), which get direct unit tests; and the GPU terrain's pure parts (view/gl/: projection, mesh layout,
 //    baking, detail texture, the Look's uniform values and shader text, texture budget, lost-context state, the baked
-//    sun shadows, the trees' instances, culling and model, the park's mesh and the sun-visibility lookup; no GL, no
+//    sun shadows, the trees' instances, culling and model, the park's mesh, the sun-visibility lookup, the rider's quad
+//    and the spray's instances; no GL, no
 //    DOM, no game state) and the fps readout's arithmetic (view/fps-meter.js). lab.test.js alone imports the look
 //    lab's root (view/look/lab.js: the lab page, no game in it), and the track trail (view/track-trail.js) with the
 //    ribbon's pure parts (view/gl/track-ribbon.js).
@@ -27,6 +28,8 @@ const PURE = new RegExp('^src/(core|world|sim)/|^src/input/input\\.js$|^src/view
   '|^src/view/gl/(gl-budget|context-loss|sun-shadow|rider-shadow|tree-mesh|park-mesh|sun-visibility)\\.js$' +
   // G7b: the rings of tiles, what a tile holds and the shader text that reads them (no GL, no DOM, no game state)
   '|^src/view/gl/(tile-bake|tile-rings|tile-textures)\\.js$' +
+  // G6: where the rider's quad goes and the spray's instances (arithmetic over the camera and the spray pool)
+  '|^src/view/gl/(rider-sprite|spray-mesh)\\.js$' +
   '|^src/view/colour-map\\.js$' + // E2: paintTrees takes a context and a tree list (pure)
   '|^src/view/fps-meter\\.js$|^src/ui/trick-names\\.js$' + // R3: trick-names.js is string functions, no DOM
   '|^src/view/paint-window\\.js$|^src/view/piste-poles\\.js$' + // C4b: real maps' paint window and edge poles (pure)

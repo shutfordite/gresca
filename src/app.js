@@ -101,7 +101,6 @@ export function createGame(env) {
  const camera = createCamera(mapFrame, CAM_MODES[camMode.index]);
  const rider = createRider();
  const session = createSession();
- session.ollie = env.ollie || 0; // spike: ollie preload A or B
  const input = createInput();
  const rng = createRng(1);
  const spray = createSpray(rng); // snow spray (sim/particles.js)
@@ -138,7 +137,7 @@ export function createGame(env) {
   treeArr: world.treeArr,
   pistePoles: pistePoles(world.course, world.piste?.difficulty), // a real run's edge poles; none on procedural maps
   layout: world.layout || null, // a procedural map's lift, village and finish (the GPU draws them); none on a real map
-  spray, timestep, look, riderAnim: env.RiderAnim, camMode, powderPose: env.powderPose || 0,
+  spray, timestep, look, riderAnim: env.RiderAnim, camMode,
  };
 
  // Asks for a frame: the start screen draws for MENU_SETTLE_S more seconds. Anything that changes the picture calls it.
@@ -250,6 +249,7 @@ export function createGame(env) {
   if (fps) {
    tickFps(fps, clock.dt, env.now() - t0, view.renderer.name);
    drawFps(ui.ctx, fps, look, view.Hh);
+   view.overlayDirty = true; // the GPU renderer clears the screen canvas before the next readout
   }
  }
 

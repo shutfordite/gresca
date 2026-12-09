@@ -10,21 +10,33 @@ const SETTLE_FRAMES = 12; // frames drawn after the run-up, so the rider animati
 // The practice stretch of piste, empty of features (grid y 460..740, s about 470 to 760, AGENTS.md "Do not break"), and the first small kicker.
 const PRACTICE_S = 540; // m
 const SMALL_KICKER = 3; // index into course.kickers (a small one)
+// m along and across the test slope: in the trees right of the practice stretch, with a tree about 5.7 m in front of
+// the classic camera (A), on its line of sight to the rider
+const TREE_S = 632;
+const TREE_D = 47;
 const BIG_KICKER = 0;   // index into the big kickers (course.kickers filtered by big)
-// The play mountain's park (world/park/play-park.js), as indices into course.features: the first M jump of the M line,
-// the down-flat-down rail and the flat box of the jib section.
-const PARK_M_JUMP = 4;    // index into course.features.jumps
-const PARK_KINK_RAIL = 4; // index into course.features.rails
-const PARK_FLAT_BOX = 2;  // index into course.features.rails
+// The play mountain's park (world/park/play-park.js, ADR 0012): the features a scene rides, picked by kind and shape
+// from course.features (the first match), never by index, so a layout change cannot silently move a scene.
+const PARK_PICKS = Object.freeze({
+ mJump: Object.freeze({ list: 'jumps', match: (j) => j.size === 'm' }),                      // the first M jump
+ // the down-flat-down rail
+ kinkRail: Object.freeze({ list: 'rails', match: (r) => r.profile === 'rail' && r.points.length === 4 }),
+ // one straight box
+ flatBox: Object.freeze({ list: 'rails', match: (r) => r.profile === 'box' && r.points.length === 2 }),
+});
+const KINK_FIRST_M = 4.5; // m along the kinked rail in plan: past its first segment (about 4.2 m), on the flat second
+// A deep patch of loose snow on the test slope, off the piste (terrain.powder about 0.48 m, a 23 degree slope): ridden
+// at 5 m/s for 0.8 s the rider has bogged down to about 0.4 m of sink (RiderState.sink).
+const POWDER_SPOT = Object.freeze({ s: 665, d: 80 }); // m
 const PARK_LAND_M = 0.1;  // m above a park rail's top a scene drops the rider from, so it lands on (sim/grind.js)
 
 /**
  * Every scene: {note, rig 'board' | 'ski', at, speed (m/s along the piste), turn (rad the board is turned from the
  * direction of travel; PI rides switch), run: [{input, seconds, untilZ (m: stop early once this high), atPeak (stop only when also falling)}]}.
  * at is {s, d} or {kicker: index, back: m before the lip} or {rail: index, t: m along it} or {bigKicker, back}, all on
- * the test slope; or, on the play mountain (map 'play'), a park feature (course.features, ADR 0012) by its world
- * points: {feature: index into features.rails, t: m along the rail in plan} or {feature: index into features.jumps,
- * back: m before the lip}. map: 'test' or 'play', the map the scene is authored on (sceneMap()).
+ * the test slope; or, on the play mountain (map 'play'), a park feature (course.features, ADR 0012) named in PARK_PICKS
+ * by its world points: {feature, t: m along a rail in plan} or {feature, back: m before a jump's lip}.
+ * map: 'test' or 'play', the map the scene is authored on (sceneMap()).
  * Inputs merge from step to step (a key stays held until a later step sets it to 0), and the input of the last run
  * step stays held while the scene is paused (a held brake shows the brake pose).
  */
@@ -55,11 +67,20 @@ export const SCENES = Object.freeze({
   'Sliding a rail across it, from its left side: a boardslide (skis: the same, skis across the rail).'),
  'grind-lipslide': scene('board', { rail: 0, t: 0.3 }, 12, -Math.PI / 2, [step({}, 0.3)],
   'Sliding a rail across it, from its right side: a lipslide (skis: the same, skis across the rail).'),
- 'park-jump-m': parkScene('board', { feature: PARK_M_JUMP, back: 12 }, 17, [step({}, 0.2)],
+ 'powder-deep': scene('board', POWDER_SPOT, 5, 0, [step({}, 0.8)],
+  'Snowboard riding straight in deep powder, bogged down: sunk to about knee height (the deep powder pose).'),
+ 'powder-deep-ski': scene('ski', POWDER_SPOT, 5, 0, [step({}, 0.8)],
+  'Skis riding straight in deep powder, bogged down: sunk to about knee height (the deep powder pose).'),
+ 'behind-tree': scene('board', { s: TREE_S, d: TREE_D }, 4, 0, [step({}, 0.1)],
+  'Riding slowly in the trees right of the practice stretch, a tree between the camera and the rider (G6: on the' +
+  ' GPU the tree hides the rider).'),
+ 'park-jump-m': parkScene('board', { feature: 'mJump', back: 12 }, 17, [step({}, 0.2)],
   'Play mountain park: riding at an M jump at its design speed, about 9 m before the lip.'),
- 'park-rail-kink': parkScene('board', { feature: PARK_KINK_RAIL, t: 1 }, 8, [step({}, 0.3)],
+ 'park-rail-kink': parkScene('board', { feature: 'kinkRail', t: 1 }, 8, [step({}, 0.3)],
   'Play mountain park: grinding the down-flat-down rail, toward its first kink.'),
- 'park-box': parkScene('board', { feature: PARK_FLAT_BOX, t: 2 }, 8, [step({}, 0.3)],
+ 'park-rail-second-seg': parkScene('board', { feature: 'kinkRail', t: KINK_FIRST_M }, 8, [step({}, 0.3)],
+  'Play mountain park: grinding the down-flat-down rail, past its first kink, on its flat middle.'),
+ 'park-box': parkScene('board', { feature: 'flatBox', t: 2 }, 8, [step({}, 0.3)],
   'Play mountain park: sliding the flat box.'),
 });
 
@@ -89,13 +110,10 @@ function parkScene(rig, at, speed, run, note) {
 // The place {x, y (world m), z (m above the snow), heading (rad)} on park feature at.feature (resolveAt): t m along a
 // rail's world line in plan, a little above its top; or back m before a jump's lip, in line with its takeoff.
 function resolveFeature(at, course, terrain, out) {
- const isRail = 't' in at;
- const list = isRail ? course.features.rails : course.features.jumps;
- const feature = list[at.feature];
- if (!feature) {
-  const kind = isRail ? 'rail ' : 'jump ';
-  throw new Error('Gresca.scene: no park ' + kind + at.feature + ' (the play mountain has one)');
- }
+ const pick = PARK_PICKS[at.feature];
+ const isRail = pick.list === 'rails';
+ const feature = course.features[pick.list].find(pick.match);
+ if (!feature) throw new Error('Gresca.scene: no park ' + at.feature + ' (the play mountain has one)');
  if (isRail) return alongRail(feature.world, at.t, terrain, out);
  const start = feature.world[0];
  const lip = feature.world[1];

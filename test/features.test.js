@@ -156,6 +156,7 @@ describe('touch controls', () => {
     g.sim(0.1);
     up(1);
     up(2);
+    g.sim(0.05); // the ollie pops on release: the step after it
     assert.ok(st().z > 0);
   });
 });
