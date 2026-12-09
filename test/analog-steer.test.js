@@ -41,7 +41,7 @@ describe('analog steer spike', () => {
   assert.equal(slid, full);
  });
 
- it('analog: a held finger steers gently, a slide to 70 px fully; two halves still jump', async () => {
+ it('analog: a held finger steers gently, a slide to full; two halves still jump', async () => {
   const full = await edgeHeld('', (g) => down(g, HW + 20));
   const held = await edgeHeld('analog', (g) => down(g, HW + 20));
   const slid = await edgeHeld('analog', (g) => { down(g, HW + 20); move(g, HW + 20 + 70); });
@@ -51,6 +51,15 @@ describe('analog steer spike', () => {
   down(g, HW + 20);
   down(g, 50, 2); // the other half too: a jump request
   assert.equal(g.state().input.jump, 1);
+ });
+
+ it('analog: the steer is continuous across the dead-zone edge', async () => {
+  // The edge follows the steer; 5 and 7 px are either side of the 6 px dead zone: no step (steer differs < 0.05).
+  const lo = await edgeHeld('analog', (g) => { down(g, HW + 20); move(g, HW + 25); });
+  const hi = await edgeHeld('analog', (g) => { down(g, HW + 20); move(g, HW + 27); });
+  const full = await edgeHeld('', (g) => down(g, HW + 20));
+  assert.ok(lo > 0.2 * full);
+  assert.ok(Math.abs(hi - lo) < 0.05 * full, `lo ${lo} hi ${hi} full ${full}`);
  });
 
  it('analog: a look-back finger does not steer', async () => {
