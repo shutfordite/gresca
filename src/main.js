@@ -80,6 +80,7 @@ const env = Object.freeze({
   window.location.assign(url.href);
  },
  cam: query('cam'), // ?cam=<id>: the camera mode to start in (A, B or C)
+ spike: query('spike') || '', // ?spike=<name>: a feel spike's flag, read by the stream that owns it (AGENTS.md)
  showFps: query('fps') === '1',
  now: () => performance.now(),
  warn: (message) => console.warn(message),

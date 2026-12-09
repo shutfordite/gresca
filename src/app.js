@@ -101,7 +101,7 @@ export function createGame(env) {
  const camera = createCamera(mapFrame, CAM_MODES[camMode.index]);
  const rider = createRider();
  const session = createSession();
- const input = createInput();
+ const input = createInput({ spike: env.spike || '' }); // ?spike=<name>: input spikes read it (S1)
  const rng = createRng(1);
  const spray = createSpray(rng); // snow spray (sim/particles.js)
  const timestep = createTimestep();
