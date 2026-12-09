@@ -80,7 +80,7 @@ export function projectGl(p, wx, wy, h, out) {
 /** m, a standing rider's height in the world: the one constant the rider's size comes from (S4 F1). */
 export const RIDER_HEIGHT_M = 1.76;
 
-/** m, the standing height of the Hanga rider model in its own units (HANGA.rider.height; checked by test/rider-scale.test.js). */
+/** m, the Hanga rider model's standing height in its own units (HANGA.rider.height; test/rider-scale.test.js). */
 export const RIDER_MODEL_HEIGHT_M = 1.76;
 
 /** dimensionless, world metres per model metre: 1 when drawn at true size (HANGA rider.scale.drawScale). */

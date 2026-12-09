@@ -1,8 +1,8 @@
 // @areas view
 // S4 F1: the rider is drawn at the same metres-to-pixels scale as the trees, poles and rails beside it, in every
-// camera mode. The rider's px per metre comes from gl/gl-projection.js (the one place the draw, the GPU quad and the touch
-// box read); the world's is measured through the façade (debug.project, the GL projection's mirror) on columns of a
-// tree, a piste pole and a rail's height standing on the rider's own ground point.
+// camera mode. The rider's px per metre comes from gl/gl-projection.js (the one place the draw, the GPU quad and
+// the touch box read); the world's is measured through the façade (debug.project, the GL projection's mirror)
+// on columns of a tree, a piste pole and a rail's height standing on the rider's own ground point.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

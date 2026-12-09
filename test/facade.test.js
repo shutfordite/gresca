@@ -25,7 +25,8 @@ import { load } from './harness.js';
 const RUN_ROOTS = new Set(['HANGA', 'RiderAnim', 'localStorage', 'Math', 'globalThis']);
 const PURE = new RegExp('^src/(core|world|sim)/|^src/input/input\\.js$|^src/view/look/(look|hanga)\\.js$' +
   '|^src/view/gl/(gl-projection|terrain-mesh|terrain-bake|detail-texture|snow-material|sky-material)\\.js$' +
-  '|^src/view/gl/(gl-budget|context-loss|sun-shadow|rider-shadow|tree-mesh|park-mesh|landmark-mesh|sun-visibility)\\.js$' +
+  '|^src/view/gl/(gl-budget|context-loss|sun-shadow|rider-shadow|tree-mesh|park-mesh|sun-visibility)\\.js$' +
+  '|^src/view/gl/landmark-mesh\\.js$' +
   '|^src/view/sprites\\.js$' + // the flag and ramp placement the park mesh keeps (read from here, not re-exported)
   // G7b: the rings of tiles, what a tile holds and the shader text that reads them (no GL, no DOM, no game state)
   '|^src/view/gl/(tile-bake|tile-rings|tile-textures)\\.js$' +
