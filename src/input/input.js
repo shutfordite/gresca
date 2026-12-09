@@ -74,7 +74,7 @@ function currentFlip(input) {
 }
 
 // Spike: the analog steer one finger asks for, -1..1 (0 for none). 'analog': how far it has slid sideways since it
-// touched down, past a small dead zone, added to the gentle ANALOG_HOLD its half of the screen gives (no step anywhere). 'analog2': its
+// touched down (past a small dead zone), added to the gentle ANALOG_HOLD its half gives: no step. 'analog2': its
 // distance from the screen's centre line, full at ANALOG2_FULL_FRAC of the width.
 function analogOf(p, spike) {
  if (spike === 'analog2') return Math.max(-1, Math.min(1, (p.x - p.hw) / (ANALOG2_FULL_FRAC * 2 * p.hw)));
