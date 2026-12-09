@@ -36,7 +36,8 @@ const PURE = new RegExp('^src/(core|world|sim)/|^src/input/input\\.js$|^src/view
   // T1: the equipment's track ring and the ribbon's look and shader text (pure: no GL, no DOM, no game state)
   '|^src/view/track-trail\\.js$|^src/view/gl/track-ribbon\\.js$');
 // R3: hud.js's popupText and subscribeHud take a bus and a hud object (no DOM, no game state): grind-names calls them.
-const ONLY_FOR = { 'src/view/look/lab.js': 'lab.test.js', 'src/ui/hud.js': 'grind-names.test.js' };
+const ONLY_FOR = { 'src/view/look/lab.js': 'lab.test.js', 'src/ui/hud.js': 'grind-names.test.js',
+  'src/workers/world.js': 'worker-call.test.js' }; // the world worker's entry, run on a MessagePort as its self
 const HARNESS_ONLY = new Set(['src/app.js']);
 
 // ---- a tiny scanner for JavaScript source: enough for this game script and the tests, no parser package ----

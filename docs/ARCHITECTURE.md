@@ -94,7 +94,8 @@ The layout as it is after B2c (files to come in later packages are marked):
 ```
 src/
   main.js        entry: builds env from the browser (document, window, localStorage, rAF, setTimeout, pixel ratio,
-                 HANGA, RiderAnim) and calls createGame(env). The only file that reads browser globals.
+                 HANGA, RiderAnim, createWorker) and calls createGame(env). The only file that reads browser
+                 globals (a worker entry reads its own `self`: ADR 0017).
   app.js         createGame(env): makes the state objects, wires the modules, the boot and the frame loop
   debug.js       the window.Gresca test and debug façade: composes each area's fields.js, adds the actions,
                  Gresca.events (the SimEvent log) and record / recording / replay (input per sim step)
@@ -106,6 +107,9 @@ src/
                  events.js     the event bus: SimEvent subscribers by type, per-step hooks
                  input-log.js  input recorded per sim step, for exact replays
                  facade-fields.js  how an area registers its façade fields
+                 boot-loads.js the three.js import and a real map's load started together (G2)
+                 worker-call.js  requests to a module worker by kind: progress, transfer, the in-thread fallback
+                               (ADR 0017)
                  later: math.js
   world/         terrain.js   Terrain interface, layer stack, bicubic grid placed by a MapFrame (B3, C2)
                  map-frame.js createMapFrame(): a map's grid (u, v) in the ENU world; compassDeg() (C2, ADR 0005)
@@ -121,6 +125,8 @@ src/
                               and buildWorld() (fills them)
                  fields.js    Gresca.world (and Gresca.world.course)
                  later: trees.js, maps/procedural.js, maps/loader.js (C3, C4)
+  workers/       module worker entries, started by env.createWorker(name) (ADR 0017): world.js, the world
+                 worker (its tasks: the map load, S5; the GPU bakes, S4). Each reads only `self`.
   sim/           state.js     createRider() (RiderState), createSession() (with the step's events), pushEvent()
                  step.js      step(state, input, world, dt) -> SimEvents: steering, gravity, grip, friction,
                               braking, trees, finish
@@ -172,7 +178,10 @@ One game's state, all made in `createGame(env)` and passed to the functions that
 
 Rules the layers keep:
 - `world` and `sim` never touch the DOM, canvas or `HANGA` colours. The view gets every colour, tone and style from the `Look` (`view/look/`, ADR 0007); only `view/look/hanga.js` reads `HANGA`'s fields (`test/look-lint.test.js`). They are imported in Node with no stubs (`test/sim.test.js`, `test/terrain.test.js`).
-- No module holds state; nothing but `main.js` reads a browser global (ADR 0002).
+- No module holds state; nothing but `main.js` reads a browser global (ADR 0002), except that a worker entry in
+  `src/workers/` reads its own `self` (ADR 0017). Load work that is pure (`world/`, the GPU bakes' texels) can run in
+  a module worker and returns plain data and transferred typed arrays; the main thread rebuilds its objects from them
+  and runs the same functions itself when there is no worker.
 - `sim` talks outwards only through returned events (`land`, `crash`, `grindStart`, `grindEnd`, `finish`, `score`). `ui` and `view` subscribe.
 - `view` reads sim state and never writes it. The camera is updated in the app loop, not inside `draw()`.
 - All positions are ENU metres in one world frame (x east, y north, z up). Headings are radians counter-clockwise from east internally and compass degrees only at the spec boundary. Each map is authored on its own grid and placed by a `MapFrame` (origin, rotation); the procedural map's default placement runs downhill to the south (ADR 0005). `npm run test:rotated` runs the whole suite with the procedural map turned 37°.

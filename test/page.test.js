@@ -67,10 +67,13 @@ test('every <script src> exists', () => {
 const LAB_ROOTS = ['src/view/look/lab.js'];
 // Modules built ahead of the code that loads them: the map loader (C4a) until the menu uses it (C4b removes this).
 const PENDING_ROOTS = ['src/world/map-loader.js'];
+// Worker entries (ADR 0017): every file directly in src/workers/, started by main.js's createWorker(name) with
+// new Worker(new URL(...)), not by a static import. Each is the root of its worker's own module graph.
+const WORKER_ROOTS = listJs('src/workers').filter((f) => f.split('/').length === 3);
 
 test('every module in src/ is reached from src/main.js (or, for the look lab, from lab.html\'s module) through ' +
   'static imports, and every import exists', () => {
-  const seen = new Set(), todo = [ENTRY, ...LAB_ROOTS, ...PENDING_ROOTS];
+  const seen = new Set(), todo = [ENTRY, ...LAB_ROOTS, ...PENDING_ROOTS, ...WORKER_ROOTS];
   while (todo.length) {
     const f = todo.pop();
     if (seen.has(f)) continue;
@@ -102,8 +105,10 @@ test('every module in src/ is reached from src/main.js (or, for the look lab, fr
     for (const spec of staticImports(fs.readFileSync(path.join(ROOT, f), 'utf8')))
       ahead.push(path.posix.normalize(path.posix.join(path.posix.dirname(f), spec)));
   }
-  const orphans = listJs('src').filter((f) => !fromMain.has(f) && !LAB_ROOTS.includes(f) && !pending.has(f));
-  assert.deepEqual(orphans, [], 'only the lab root and the pending roots may be outside what main.js reaches');
+  const inWorkers = new Set(staticGraph(WORKER_ROOTS));
+  const orphans = listJs('src').filter((f) => !fromMain.has(f) && !LAB_ROOTS.includes(f) && !pending.has(f) &&
+    !inWorkers.has(f));
+  assert.deepEqual(orphans, [], 'only the lab root, the pending roots and workers may be outside what main.js reaches');
 });
 
 test('the import scanner finds static imports and re-exports', () => {
@@ -151,10 +156,23 @@ test('the scanners find browser globals and module state, and ignore properties,
 
 test('only src/main.js reads browser globals or the art modules; every other module gets them through env', () => {
   for (const f of listJs('src')) {
-    if (f === ENTRY) continue;
+    if (f === ENTRY || WORKER_ROOTS.includes(f)) continue; // a worker entry: the next test
     assert.deepEqual(browserGlobals(fs.readFileSync(path.join(ROOT, f), 'utf8')), [], `${f} reads a browser global`);
   }
   assert.ok(browserGlobals(fs.readFileSync(path.join(ROOT, ENTRY), 'utf8')).length > 0, 'main.js builds env from the browser');
+});
+
+// ADR 0017: a worker entry reads one global, its own scope `self` (to serve requests), and nothing else; its module
+// graph stays out of the page's wiring, the DOM layers and three.js.
+test('a worker entry reads only self, and its worker loads no page wiring, UI, input or three.js', () => {
+  assert.ok(WORKER_ROOTS.length > 0, 'src/workers/ holds the worker entries');
+  for (const f of WORKER_ROOTS) {
+    const globals = browserGlobals(fs.readFileSync(path.join(ROOT, f), 'utf8')).map((g) => g.split(': ')[1]);
+    assert.ok(globals.length > 0 && globals.every((g) => g === 'self'), `${f} reads ${globals.join(', ')}: only self`);
+  }
+  const forbidden = staticGraph(WORKER_ROOTS)
+    .filter((f) => /^(src\/(main|app)\.js|src\/(ui|input)\/|vendor\/)/.test(f) || !f.startsWith('src/'));
+  assert.deepEqual(forbidden, [], 'a worker builds data: no page wiring, DOM layers or three.js');
 });
 
 test('no module holds state: no top-level let/var or unfrozen containers, and every export is a function, a ' +
@@ -167,7 +185,7 @@ test('no module holds state: no top-level let/var or unfrozen containers, and ev
   for (const f of listJs('src')) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.deepEqual(moduleState(src), [], `${f} holds module-level state`);
-    if (f === ENTRY) continue; // runs the game on import, in a browser
+    if (f === ENTRY || WORKER_ROOTS.includes(f)) continue; // runs on import: the game, or a worker on its self
     const mod = await import(pathToFileURL(path.join(ROOT, f)).href);
     for (const [name, v] of Object.entries(mod))
       assert.ok(typeof v === 'function' || deepFrozen(v), `${f} exports ${name}, which is mutable`);

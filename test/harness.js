@@ -152,6 +152,7 @@ export async function load(opts = {}) {
     spike: opts.spike || '', // ?spike=<name> in the browser: a feel spike's flag
     openMap: opts.openMap, // main.js's reload into another map
     world: opts.world, // a loaded real map (world/map-loader.js), as main.js passes for ?map=<id>
+    createWorker: () => null, // Node has no Worker: every worker call runs its in-thread fallback (ADR 0017)
   };
   const raw = createGame(env);
   const Gresca = mapView(raw);

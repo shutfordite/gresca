@@ -21,11 +21,28 @@ import { sceneMap } from './scenes.js';
 const query = (name) => new URLSearchParams(window.location.search).get(name);
 const REAL_MAP_ID = /^[a-z0-9-]{1,40}$/; // a real map's id: the file names in maps/
 const LOAD_YIELD_MS = 0; // ms between load chunks: lets the page paint the progress
+const WORKER_NAME = /^[a-z0-9-]{1,40}$/; // a worker's name: its entry file in src/workers/
 // What each loader phase (world/map-loader.js LOAD_PHASES) is doing, for the menu while it runs.
 const PHASE_TEXT = Object.freeze({
  validate: 'Checking the map', heights: 'Reading the heights', course: 'Laying out the run',
  corridor: 'Detailing the piste', trees: 'Planting the trees',
 });
+
+// A new module worker running src/workers/<name>.js (ADR 0017; an entry reads only its own global, `self`), or null
+// where the browser has none: the caller then runs the same pure functions here (core/worker-call.js). The URL is
+// relative to this file, so it works from the per-commit preview folders. A browser without module workers (Safari
+// before 15) fails the worker's load instead; the worker client sees that error and falls back the same way. Every
+// call makes a new worker: the caller ends it.
+function createWorker(name) {
+ if (!WORKER_NAME.test(name)) throw new Error('createWorker: no worker named "' + name + '"');
+ if (typeof Worker !== 'function') return null;
+ try {
+  return new Worker(new URL('./workers/' + name + '.js', import.meta.url), { type: 'module' });
+ } catch (e) { // a page the browser will not start workers from (a file:// URL, a blocked origin)
+  console.warn('Gresca: no worker ' + name + ' (' + e.message + '); working on the main thread');
+  return null;
+ }
+}
 
 // The loaded world of a real map, or null (with a warning) when its files are missing or invalid.
 async function loadRealMap(id) {
@@ -82,6 +99,7 @@ const env = Object.freeze({
  cam: query('cam'), // ?cam=<id>: the camera mode to start in (A, B or C)
  spike: query('spike') || '', // ?spike=<name>: a feel spike's flag, read by the stream that owns it (AGENTS.md)
  showFps: query('fps') === '1',
+ createWorker, // (name) -> a module Worker for src/workers/<name>.js, or null (ADR 0017)
  now: () => performance.now(),
  warn: (message) => console.warn(message),
  mapRotationRad: Number.isFinite(rotDeg) ? rotDeg * Math.PI / 180 : 0,
