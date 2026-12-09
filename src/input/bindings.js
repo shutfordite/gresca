@@ -133,3 +133,9 @@ const KEY_NAMES = Object.freeze({
 export function keyName(key) {
  return KEY_NAMES[key] || key.toUpperCase();
 }
+
+// Spike tunables, analog touch steering (?spike=analog, ?spike=analog2); not controls, so not in BINDINGS.
+export const ANALOG_HOLD = 0.35;       // steer (0..1) of a finger that has not slid, by its half
+export const ANALOG_DEAD_PX = 6;       // CSS px a finger must slide sideways before the slide counts
+export const ANALOG_FULL_PX = 70;      // CSS px of sideways slide from the touchdown point for the full steer
+export const ANALOG2_FULL_FRAC = 0.35; // of the screen width, from the centre line, for the full steer (analog2)
