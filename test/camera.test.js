@@ -92,7 +92,7 @@ describe('looking back (L1: InputState.lookBack)', () => {
   function ride() {
     lookBack(0);
     g.place({ vy: 10 });
-    frames(60, 1 / 30); // 2 s settles the follow heading to within 1e-6 rad of straight down (240 frames at 1/60 gave the same)
+    frames(60, 1 / 30); // 2 s: follow heading within 1e-6 rad of straight down, as 240 frames at 1/60 gave
     return heading();
   }
 
@@ -135,7 +135,7 @@ describe('looking back (L1: InputState.lookBack)', () => {
     lookBack(0);
     frames(63);
     assert.ok(Math.abs(wrap(heading() - follow)) < 0.1, `camera at ${heading()}, follow ${follow}`);
-    frames(87); // 150 frames after release: look is exactly 0 and the residual is about 1e-9 rad, against the 1e-3 limit
+    frames(87); // 150 after release: look is exactly 0, residual 9e-7 rad against the 1e-3 limit
     assert.equal(g.state().camera.look, 0);
     assert.ok(Math.abs(wrap(heading() - follow)) < 1e-3);
   });
