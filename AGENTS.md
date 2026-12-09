@@ -56,6 +56,7 @@ Shared files (the coordinator's):
 | Named scenes (`Gresca.scene(name)`, `?scene=<name>`) for screenshots | `src/scenes.js` | `scenes` |
 | Script loading, no orphan modules, globals | `index.html`, `src/main.js` | `page` |
 | Boot load order: three.js import and the real map fetched together (`startLoads`); the `modulepreload` list in `index.html` | `src/core/boot-loads.js`, `src/main.js`, `index.html` | `page` |
+| Work off the main thread (ADR 0017): `env.createWorker(name)`, the request protocol, progress, transfer and the in-thread fallback; worker entries | `src/main.js`, `src/core/worker-call.js`, `src/workers/` (its `AGENTS.md`) | `worker-call`, `page` |
 | How tests see the façade; the seam lint (no `cx`, `H[`, "+y is downhill" outside the procedural map) | `test/harness.js`, `test/map-view.js`, `test/frame.test.js` | all, `frame` |
 
 Tests are `test/<name>.test.js`; run one with `node --test test/<name>.test.js`, an area with `npm run test:<area>`
@@ -84,9 +85,11 @@ If you change who owns a folder, change this table and `OWNERS` in `tools/review
   stubs. `view/` reads sim state but never writes it. The camera is not advanced inside a draw call.
 - **No module-level mutable state** (ADR 0002): modules export functions and frozen constants; state lives in the
   objects `createGame(env)` makes. Only `src/main.js` reads browser globals or `HANGA`/`RiderAnim`; the rest use `env`.
+  The one exception: a worker entry in `src/workers/` reads its own `self`, and nothing else (ADR 0017).
 - `index.html` is only HTML (CSS in `styles/`); every `src/` file is reached from `src/main.js` by static imports,
   has a `modulepreload` line in `index.html` (`test/page.test.js` checks the list) and starts with a one-line comment
-  saying what it holds. A new folder loaded at runtime goes in `SITE` in
+  saying what it holds. A worker entry (`src/workers/`) is reached by `env.createWorker(name)` instead, and has no
+  preload line (a worker does not share the page's module map). A new folder loaded at runtime goes in `SITE` in
   `.github/workflows/preview.yml`.
 - No build step and no runtime npm packages; vendored code is pinned and unmodified in `vendor/`. Changing that, or
   anything costly to undo (a format, a frame or unit convention, the layering), needs an ADR in `docs/adr/`.
