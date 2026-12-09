@@ -149,7 +149,8 @@ export function onRider(box, px, py) {
  */
 export function pointerDown(input, id, px, py, halfWidth, t = 0, startsOnRider = false) {
  input.pointers.set(id, {
-  x0: px, y0: py, x: px, y: py, hw: halfWidth, t0: t, side: sideOf(px, halfWidth), brake: false, look: false, rider: startsOnRider,
+  x0: px, y0: py, x: px, y: py, hw: halfWidth, t0: t, side: sideOf(px, halfWidth), brake: false, look: false,
+  rider: startsOnRider,
  });
  applyInput(input);
 }
