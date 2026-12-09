@@ -5,7 +5,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { PARK, KICKER_FLAG_D, KICKER_RAMP_M, FEATURE_KIND, FEATURE_STRIDE, PARK_FAR_M, buildParkMesh, flagPlacements,
+import { KICKER_FLAG_D, KICKER_RAMP_M } from '../src/view/sprites.js';
+import { PARK, FEATURE_KIND, FEATURE_STRIDE, PARK_FAR_M, buildParkMesh, flagPlacements,
  cullPark, parkLook, parkMeshBytes, createParkMesh } from '../src/view/gl/park-mesh.js';
 import { SUN_VISIBILITY_GLSL, SUN_LIGHT_GLSL, ringGridOf, sunVisibilityGrid }
  from '../src/view/gl/sun-visibility.js';

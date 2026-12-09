@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, GAME } from './harness.js';
+import { RIDER_DRAW_SCALE } from '../src/view/gl/gl-projection.js';
 
 const g = await load();
 const frames = (n, dt = 1 / 60) => g.frames(n, dt);
@@ -181,8 +182,11 @@ describe('camera', () => {
     const RHpx = s.camera.renderH * s.camera.pixelScale, Wpx = D.screen().width;
     assert.ok(P.Y / RHpx > 0.6 && P.Y / RHpx < 0.85, `rider at ${(P.Y / RHpx).toFixed(2)} of screen height`);
     assert.ok(Math.abs(P.X - Wpx / 2) < 3, 'rider should be centred');
-    const riderPx = 2 * P.s * g.config.riderScale;
-    assert.ok(riderPx / RHpx < 0.12, `rider is ${(riderPx / RHpx * 100).toFixed(0)}% of screen height, should be small`);
+    // The scale the view draws with (F1, Round 5: one scale for the rider and the world). The bound was 0.12 when the
+    // rider was drawn at 0.55 of its size, which hid the error; at true scale mode A shows it at 15% and the
+    // coordinator kept that framing (docs/ROADMAP.md, Decisions Round 5): 0.16 still catches a rider drawn too big.
+    const riderPx = 2 * P.s * RIDER_DRAW_SCALE;
+    assert.ok(riderPx / RHpx < 0.16, `rider is ${(riderPx / RHpx * 100).toFixed(0)}% of screen height, should be small`);
   });
 
   it('tilts with the slope so snow fills the screen and only a thin strip of sky shows', () => {

@@ -4,8 +4,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { buildParkMesh, FEATURE_KIND, FEATURE_STRIDE, LANDMARK, landmarkLook, villageHouses }
- from '../src/view/gl/park-mesh.js';
+import { buildParkMesh, FEATURE_KIND, FEATURE_STRIDE } from '../src/view/gl/park-mesh.js';
+import { LANDMARK, landmarkLook, villageHouses } from '../src/view/gl/landmark-mesh.js';
 import { createHangaLook } from '../src/view/look/hanga.js';
 import { hexRgb } from '../src/view/look/look.js';
 import { createWorld, buildWorld } from '../src/world/build.js';
