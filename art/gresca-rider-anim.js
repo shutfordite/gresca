@@ -1,5 +1,5 @@
 /*
- * Gresca · rider animation  v0.7.0
+ * Gresca · rider animation  v0.7.1
  * Pure maths on top of the Hanga Dawn spec (HANGA). No canvas, no DOM.
  * Loads in the browser (window.RiderAnim) and in Node (require), like the spec module.
  *
@@ -20,7 +20,7 @@ var HANGA = root.HANGA || (typeof require === 'function' ? require('./gresca-han
 var D2R = Math.PI / 180, R2D = 180 / Math.PI, LIVE = '__live';
 
 var RA = {
- version: '0.7.0',
+ version: '0.7.1',
  /* Every number here is a starting point to tune on a phone. */
  tune: {
   edgeFull: 0.6,       // rad of edge angle that counts as a full carve (turn = 1 for poseFor)
@@ -139,24 +139,43 @@ RA.grindPoses = {
 /*
  * Pose tuning (the 27 Nov feedback): joint offsets (m, spec rider space) added while a spec pose is the current one,
  * eased in and out with tune.fixSmooth. The board's toe-side brake knelt (hips and upper body too low, knees too far
- * over the toes); the ski brake's legs read short (hips too low for the foot spread).
+ * over the toes); the ski brake's legs read short (hips too low for the foot spread). Round 5: the board brake (heel, the
+ * one the game reaches) and the ski brake sit higher with longer legs, and the ski flip tuck shows two legs from behind.
  */
 RA.poseFixes = {
  board: {
+  // hips up and back over the heels-to-toes line, knees bent forward but off the snow, torso upright-ish
+  brakeHeel: {
+   hipF: [0, 0.14, 0], hipB: [0, 0.14, 0], hipC: [0, 0.14, 0],
+   kneeF: [-0.06, 0.07, 0], kneeB: [-0.06, 0.07, 0],
+   neck: [0, 0.14, 0], head: [0, 0.14, 0], shF: [0, 0.14, 0], shB: [0, 0.14, 0],
+   elbF: [0, 0.14, 0], elbB: [0, 0.14, 0], hanF: [0, 0.12, 0], hanB: [0, 0.12, 0]
+  },
   brakeToe: {
-   hipF: [-0.04, 0.1, 0], hipB: [-0.04, 0.1, 0], hipC: [-0.04, 0.1, 0], kneeF: [-0.1, 0.04, 0], kneeB: [-0.1, 0.04, 0],
-   neck: [-0.03, 0.1, 0], head: [-0.03, 0.1, 0], shF: [-0.03, 0.1, 0], shB: [-0.03, 0.1, 0],
-   elbF: [-0.02, 0.1, 0], elbB: [-0.02, 0.1, 0], hanF: [-0.02, 0.08, 0], hanB: [-0.02, 0.08, 0]
+   hipF: [-0.09, 0.14, 0], hipB: [-0.09, 0.14, 0], hipC: [-0.09, 0.14, 0],
+   kneeF: [-0.12, 0.07, 0], kneeB: [-0.12, 0.07, 0],
+   neck: [-0.08, 0.14, 0], head: [-0.08, 0.14, 0], shF: [-0.08, 0.14, 0], shB: [-0.08, 0.14, 0],
+   elbF: [-0.06, 0.14, 0], elbB: [-0.06, 0.14, 0], hanF: [-0.06, 0.12, 0], hanB: [-0.06, 0.12, 0]
   }
  },
  ski: {
+  // longer legs: hips up, knees up and less folded forward so the shins show from behind
   brakeL: {
-   hipL: [0, 0.07, 0], hipR: [0, 0.07, 0], hipC: [0, 0.07, 0], neck: [0, 0.07, 0], head: [0, 0.07, 0],
-   shL: [0, 0.07, 0], shR: [0, 0.07, 0], elbL: [0, 0.07, 0], elbR: [0, 0.07, 0], hanL: [0, 0.07, 0], hanR: [0, 0.07, 0]
+   hipL: [0, 0.2, 0], hipR: [0, 0.2, 0], hipC: [0, 0.2, 0], kneeL: [-0.05, 0.13, -0.16], kneeR: [0.05, 0.13, -0.16],
+   neck: [0, 0.2, 0], head: [0, 0.2, 0], shL: [0, 0.2, 0], shR: [0, 0.2, 0],
+   elbL: [0, 0.2, 0], elbR: [0, 0.2, 0], hanL: [0, 0.2, 0], hanR: [0, 0.2, 0]
   },
   brakeR: {
-   hipL: [0, 0.07, 0], hipR: [0, 0.07, 0], hipC: [0, 0.07, 0], neck: [0, 0.07, 0], head: [0, 0.07, 0],
-   shL: [0, 0.07, 0], shR: [0, 0.07, 0], elbL: [0, 0.07, 0], elbR: [0, 0.07, 0], hanL: [0, 0.07, 0], hanR: [0, 0.07, 0]
+   hipL: [0, 0.2, 0], hipR: [0, 0.2, 0], hipC: [0, 0.2, 0], kneeL: [-0.05, 0.13, -0.16], kneeR: [0.05, 0.13, -0.16],
+   neck: [0, 0.2, 0], head: [0, 0.2, 0], shL: [0, 0.2, 0], shR: [0, 0.2, 0],
+   elbL: [0, 0.2, 0], elbR: [0, 0.2, 0], hanL: [0, 0.2, 0], hanR: [0, 0.2, 0]
+  },
+  // the flip tuck from behind: knees apart and lower than the hips' line, arms out and forward of the knees
+  tuck: {
+   hipL: [-0.04, 0, 0], hipR: [0.04, 0, 0], kneeL: [-0.12, -0.05, 0.05], kneeR: [0.12, -0.05, 0.05],
+   ankL: [-0.04, 0, 0], ankR: [0.04, 0, 0], neck: [0, -0.04, 0.04], head: [0, -0.04, 0.04],
+   shL: [-0.03, -0.04, 0.03], shR: [0.03, -0.04, 0.03], elbL: [-0.09, 0, 0.12], elbR: [0.09, 0, 0.12],
+   hanL: [-0.14, 0.02, 0.26], hanR: [0.14, 0.02, 0.26]
   }
  }
 };
