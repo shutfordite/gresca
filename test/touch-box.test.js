@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './harness.js';
-import { RIDER_SCALE } from '../src/core/config.js';
+import { RIDER_DRAW_SCALE } from '../src/view/gl/gl-projection.js';
 
 const WIDTH = 390; // CSS px, the harness canvas
 const MIN_TOUCH_PX = 64; // CSS px, the touch minimum input pads the box to
@@ -41,7 +41,7 @@ describe('the rider box', () => {
   const drawn = h.raw.debug.view();
   const snow = h.raw.debug.project(drawn.x, drawn.y, h.raw.world.height(drawn.x, drawn.y));
   const toCss = WIDTH / h.debug.screen().width;
-  const worldCssPx = box.h / (RIDER_HEIGHT_M * RIDER_SCALE); // CSS px per metre at the rider
+  const worldCssPx = box.h / (RIDER_HEIGHT_M * RIDER_DRAW_SCALE); // CSS px per metre at the rider
   assert.ok(drawn.z >= 1, 'in the air');
   const rise = snow.Y * toCss - (box.y + box.h); // CSS px the boots are above the snow under them
   assert.ok(Math.abs(rise - drawn.z * worldCssPx) < 0.1 * drawn.z * worldCssPx, `${rise} px, z ${drawn.z} m`);
