@@ -184,14 +184,20 @@ function isBump(rider, impact) {
  return isShortAir && impact < LANDING.SOFT_IMPACT;
 }
 
+// The fraction of speed a touchdown takes (impact: m/s into the snow): SOFT_LOSS on all of it, HARD_LOSS on what is
+// over SOFT_IMPACT, never more than MAX_LOSS. A landing that holds (impact <= CRASH_IMPACT) takes at most about 0.18;
+// the cap only binds above about 23.9 m/s, which is always a crash (the crash zeroes the speed), so it is a safety net.
+export function landingLoss(impact) {
+ const hard = Math.max(0, impact - LANDING.SOFT_IMPACT);
+ return Math.min(LANDING.MAX_LOSS, LANDING.SOFT_LOSS * Math.max(0, impact) + LANDING.HARD_LOSS * hard);
+}
+
 // Turns the rider's velocity onto the snow whose gradient is grad (m/m) at impact (m/s into it along its normal): the
 // part into the normal is lost and the part along the snow kept, less the landing's speed loss (LANDING). vx, vy are
 // the horizontal motion along the snow after.
 function ontoSnow(rider, grad, impact) {
  const k = 1 / Math.hypot(grad.gx, grad.gy, 1);
- const hard = Math.max(0, impact - LANDING.SOFT_IMPACT);
- const loss = Math.min(LANDING.MAX_LOSS, LANDING.SOFT_LOSS * Math.max(0, impact) + LANDING.HARD_LOSS * hard);
- const kept = 1 - loss;
+ const kept = 1 - landingLoss(impact);
  rider.vx = (rider.vx - impact * grad.gx * k) * kept;
  rider.vy = (rider.vy - impact * grad.gy * k) * kept;
 }

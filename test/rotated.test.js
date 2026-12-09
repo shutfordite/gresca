@@ -14,10 +14,10 @@ const START_SPEED = 12;    // m/s straight down the map
 // deg, the other placements: the suite's own (37 when it runs unrotated) and 123, where a clamp at the map edge reads
 // back an ulp past it
 const ROTATED = [...new Set([MAP_ROTATION_DEG || 37, 123])];
-// m, m/s, rad: the most any compared value may differ. H2 raised it from 1e-9: the turn rate's inertia and the slow
-// skids feed a rounding difference back into the line, so it grows ten times faster (1e-9 after 23 s, 2e-9 by 25 s,
-// on the piste the whole way). An axis assumption left in the code differs by metres; 1e-8 still catches one.
-const TOL = 1e-8;
+// m, m/s, rad: the most any compared value may differ. Measured over the 25 s ride: at most 5.4e-10 (d at 123 degrees,
+// 3.7e-10 s, 4.6e-10 speed), under 1e-9. H2's turn-rate inertia once pushed it past 1e-9 (#88 raised this to 1e-8);
+// the sim has settled since. An axis assumption left in the code differs by metres.
+const TOL = 1e-9;
 
 // Input by step number only (no feedback, so both rides get exactly the same input): carve left and right in turn,
 // jump now and then, a short brake.

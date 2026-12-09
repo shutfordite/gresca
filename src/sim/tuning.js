@@ -81,7 +81,7 @@ export const LANDING = Object.freeze({
  MISALIGN: 0.6,       // rad, the board this far off the direction of travel counts as across it
  SOFT_LOSS: 0.004,    // fraction of speed lost per m/s of impact (a small loss on every landing)
  HARD_LOSS: 0.015,    // fraction of speed lost per m/s of impact above SOFT_IMPACT (more on a hard landing)
- MAX_LOSS: 0.35,      // fraction, the most speed a landing that holds takes (a cap: unreachable at CRASH_IMPACT 15)
+ MAX_LOSS: 0.35,      // fraction, the most speed a landing that holds takes (a safety cap: binds only above ~23.9 m/s, always a crash)
 });
 
 /**

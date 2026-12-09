@@ -15,6 +15,7 @@ import { createRider, createSession, createSimState } from '../src/sim/state.js'
 import { step } from '../src/sim/step.js';
 import { createSpray } from '../src/sim/particles.js';
 import { LANDING } from '../src/sim/tuning.js';
+import { landingLoss } from '../src/sim/jump.js';
 
 const NX = 30;        // cells (1 m) across: the profiles run along +y, the same at every x
 const X = 15;         // m, the rider's line
@@ -165,5 +166,16 @@ describe('K2 flight over the snow', () => {
   assert.ok(worst.impact > 14 && worst.impact < LANDING.CRASH_IMPACT, `impact ${worst.impact.toFixed(1)} m/s`);
   assert.ok(worst.loss > 0.15 && worst.loss < 0.21, `hardest landing lost ${worst.loss.toFixed(3)} (about 0.18)`);
   assert.ok(worst.loss < LANDING.MAX_LOSS, 'below the safety cap');
+ });
+});
+
+describe('landingLoss cap', () => {
+ it('MAX_LOSS never binds for a landing that holds, and caps an extreme impact', () => {
+  const justUnder = landingLoss(LANDING.CRASH_IMPACT - 0.01);
+  assert.ok(justUnder > 0.17 && justUnder < 0.18, `just under CRASH_IMPACT lost ${justUnder.toFixed(4)}`);
+  assert.ok(justUnder < LANDING.MAX_LOSS, 'the cap is not reached by a landing that holds');
+  assert.ok(landingLoss(23.8) < LANDING.MAX_LOSS && landingLoss(24) === LANDING.MAX_LOSS, 'binds near 23.9 m/s');
+  assert.equal(landingLoss(60), LANDING.MAX_LOSS, 'an extreme impact is capped');
+  assert.equal(landingLoss(-5), 0, 'no loss without an impact');
  });
 });
