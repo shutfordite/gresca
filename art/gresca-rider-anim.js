@@ -139,8 +139,9 @@ RA.grindPoses = {
 /*
  * Pose tuning (the 27 Nov feedback): joint offsets (m, spec rider space) added while a spec pose is the current one,
  * eased in and out with tune.fixSmooth. The board's toe-side brake knelt (hips and upper body too low, knees too far
- * over the toes); the ski brake's legs read short (hips too low for the foot spread). Round 5: the board brake (heel, the
- * one the game reaches) and the ski brake sit higher with longer legs, and the ski flip tuck shows two legs from behind.
+ * over the toes); the ski brake's legs read short (hips too low for the foot spread). Round 5: the board brake (heel,
+ * the one the game reaches) and the ski brake sit higher with longer legs, and the ski flip tuck shows two legs from
+ * behind.
  */
 RA.poseFixes = {
  board: {

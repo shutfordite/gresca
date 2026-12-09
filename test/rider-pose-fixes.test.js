@@ -1,6 +1,6 @@
 // @areas view
-// S3 pose tuning (round 5): the ski brake's legs are longer, the board's brake sits up off its knees, and the ski's flip
-// tuck shows two legs and arms forward of the knees from behind. Measured on the live joints at fixed inputs.
+// S3 pose tuning (round 5): the ski brake's legs are longer, the board's brake sits up off its knees, and the ski's
+// flip tuck shows two legs and arms forward of the knees from behind. Measured on the live joints at fixed inputs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -11,8 +11,10 @@ const RA = require('../art/gresca-rider-anim.js');
 
 const DT = 1 / 60;
 const HOLD_S = 1.5; // s, long enough for the pose weights and fixes to settle
-const snow = (o = {}) => Object.assign({ wiped: false, grinding: false, airborne: false, braking: false, approach: false,
-  landed: false, impact: 0, speed: 8, edge: 0, skid: 0, riderSide: 1, feetAccelUp: 0, slopeDeg: 17, meanSlopeDeg: 17 }, o);
+const snow = (o = {}) => Object.assign({
+  wiped: false, grinding: false, airborne: false, braking: false, approach: false, landed: false, impact: 0,
+  speed: 8, edge: 0, skid: 0, riderSide: 1, feetAccelUp: 0, slopeDeg: 17, meanSlopeDeg: 17
+}, o);
 const hold = (rig, inp) => {
   const s = RA.create(rig);
   for (let t = 0; t < HOLD_S; t += DT) RA.update(s, inp, DT);
