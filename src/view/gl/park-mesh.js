@@ -16,10 +16,6 @@ import { addLandmarks } from './landmark-mesh.js';
 import { newBuild, pushVertex, sub, cross, unit, addBeam, groundNormal, beginFeature, endFeature }
  from './mesh-build.js';
 
-// The sprites' flag and ramp placement, which the mesh keeps (tests read them from here).
-export { KICKER_FLAG_D, KICKER_RAMP_M };
-export { LANDMARK, landmarkLook, villageHouses } from './landmark-mesh.js';
-
 /** m along the view, features further than this are not drawn (the fog has taken them). */
 export const PARK_FAR_M = 300;
 

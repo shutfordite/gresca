@@ -2,9 +2,8 @@
 // canvas, uploaded as a texture on a camera-facing quad at the rider's depth, so trees, kickers and rails nearer the
 // camera hide it. The quad sits on whole canvas pixels and samples its texels one to one: the rider looks as it did on
 // the 2D overlay. One canvas and one texture, reused every frame (a new pair only when the rider grows past them).
-import { NEAR_M, FAR_M } from './gl-projection.js';
-import { RIDER_SCALE } from '../../core/config.js';
-import { drawRiderAt, riderFeetY, riderMetrePx, WIPEOUT_PIVOT } from '../draw.js';
+import { NEAR_M, FAR_M, riderMetrePx, riderModelPx, RIDER_DRAW_SCALE } from './gl-projection.js';
+import { drawRiderAt, riderFeetY, WIPEOUT_PIVOT } from '../draw.js';
 
 /** Tunables of the rider's quad. Lengths in metres (the rider's draw scale where said), px canvas pixels. */
 export const RIDER_SPRITE = Object.freeze({
@@ -39,7 +38,7 @@ export function placeRider(view, camera, side, out) {
  const fx = view.W / 2;
  const fy = riderFeetY(camera, view.groundM);
  const mf = riderMetrePx(camera);
- const cy = fy - view.drawn.z * mf - WIPEOUT_PIVOT * mf * RIDER_SCALE; // the pivot: the box's centre
+ const cy = fy - view.drawn.z * mf - WIPEOUT_PIVOT * mf * RIDER_DRAW_SCALE; // the pivot: the box's centre
  out.left = Math.floor(fx) - side / 2;
  out.top = Math.floor(cy) - side / 2;
  out.x = fx - out.left;
@@ -138,7 +137,7 @@ export function createRiderSprite(THREE, glScene, doc, renderOrder) {
 
  function update(view, scene, dt) {
   const camera = scene.camera;
-  fit(riderBoxPx(riderMetrePx(camera) * RIDER_SCALE));
+  fit(riderBoxPx(riderModelPx(camera)));
   const side = canvas.width;
   placeRider(view, camera, side, place);
   ctx.setTransform(1, 0, 0, 1, 0, 0);

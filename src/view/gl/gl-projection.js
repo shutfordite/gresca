@@ -76,3 +76,25 @@ export function projectGl(p, wx, wy, h, out) {
  out.f = f;
  return true;
 }
+
+/** m, a standing rider's height in the world: the one constant the rider's size comes from (S4 F1). */
+export const RIDER_HEIGHT_M = 1.76;
+
+/** m, the Hanga rider model's standing height in its own units (HANGA.rider.height; test/rider-scale.test.js). */
+export const RIDER_MODEL_HEIGHT_M = 1.76;
+
+/** dimensionless, world metres per model metre: 1 when drawn at true size (HANGA rider.scale.drawScale). */
+export const RIDER_DRAW_SCALE = RIDER_HEIGHT_M / RIDER_MODEL_HEIGHT_M;
+
+/**
+ * Canvas px per metre of the world at the rider's distance (the camera's back), for camera (view/camera.js): the same
+ * as a tree, pole or rail beside the rider has, in every camera mode.
+ */
+export function riderMetrePx(camera) {
+ return camera.focalPx / camera.back * camera.pixelScale;
+}
+
+/** Canvas px per metre of the rider model: the world's px per metre times the draw scale. */
+export function riderModelPx(camera) {
+ return riderMetrePx(camera) * RIDER_DRAW_SCALE;
+}

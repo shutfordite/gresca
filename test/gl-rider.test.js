@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './harness.js';
-import { RIDER_SCALE } from '../src/core/config.js';
+import { RIDER_DRAW_SCALE as RIDER_SCALE } from '../src/view/gl/gl-projection.js';
 import { NEAR_M, FAR_M } from '../src/view/gl/gl-projection.js';
 import { RIDER_SPRITE, ndcDepth, placeRider, riderBoxPx } from '../src/view/gl/rider-sprite.js';
 import { fillSpray } from '../src/view/gl/spray-mesh.js';

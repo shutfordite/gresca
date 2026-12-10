@@ -20,17 +20,22 @@ export const DEFAULT_MAX_TILES = 400;
 const KEY_OFFSET = 1 << 15;
 const KEY_STRIDE = 1 << 16;
 
+const tileIndexOfKey = (key) => ({
+ iu: Math.floor(key / KEY_STRIDE) - KEY_OFFSET,
+ iv: (key % KEY_STRIDE) - KEY_OFFSET,
+});
 const tileKey = (iu, iv) => (iu + KEY_OFFSET) * KEY_STRIDE + (iv + KEY_OFFSET);
 
 /**
  * A corridor layer for a map placed by frame (world/map-frame.js). o: {frame, refiners (optional list of (x, y) -> m,
  * the refinements the tiles hold: each must fade to 0 by the corridor's edge, because outside the tiles the layer is
- * 0), maxTiles (default DEFAULT_MAX_TILES)}. Returns {layer, markDisc(x, y, r), contains(x, y), prefetch(x, y),
- * buildSome(count), memberTiles(), stats()}: `layer` goes into Terrain.create({detail: layer}); the rest is for
- * the loader.
+ * 0), maxTiles (default DEFAULT_MAX_TILES), tiles (optional {keys, builtKeys, nodes}, what tilesData() gave: the
+ * corridor's members and the tiles already built, so a world rebuilt from posted data starts as the loader left it)}.
+ * Returns {layer, markDisc(x, y, r), contains(x, y), prefetch(x, y), buildSome(count), memberTiles(), tilesData(),
+ * stats()}: `layer` goes into Terrain.create({detail: layer}); the rest is for the loader.
  * Memory: maxTiles * TILE_BYTES at most, plus 8 bytes per tile of the corridor for its key.
  */
-export function createCorridorLayer({ frame, refiners = [], maxTiles = DEFAULT_MAX_TILES }) {
+export function createCorridorLayer({ frame, refiners = [], maxTiles = DEFAULT_MAX_TILES, tiles = null }) {
  const members = new Set(); // keys of the tiles the corridor touches
  const cache = new Map();   // key -> tile, oldest first: the LRU order
  const counts = { built: 0, evicted: 0 };
@@ -40,7 +45,17 @@ export function createCorridorLayer({ frame, refiners = [], maxTiles = DEFAULT_M
  let lastKey = NaN;
  let lastTile = null;
 
- // The grid layer (Terrain.grid) of tile (iu, iv): its node (0, 0) is the lattice point one cell before the tile.
+ const nodesOf = new WeakMap(); // tile -> its Float32 nodes, for tilesData()
+
+ // The grid layer (Terrain.grid) of tile (iu, iv) over its nodes: node (0, 0) is the lattice point one cell before it.
+ function tileOver(iu, iv, data) {
+  frame.toWorld(iu * TILE_M - DETAIL_CELL_M, iv * TILE_M - DETAIL_CELL_M, at);
+  const placement = { originX: at.x, originY: at.y, ux: frame.ux, uy: frame.uy, vx: frame.vx, vy: frame.vy };
+  const tile = Terrain.grid(data, NODES, NODES, DETAIL_CELL_M, placement);
+  nodesOf.set(tile, data);
+  return tile;
+ }
+
  function buildTile(iu, iv) {
   const u0 = iu * TILE_M - DETAIL_CELL_M;
   const v0 = iv * TILE_M - DETAIL_CELL_M;
@@ -53,10 +68,18 @@ export function createCorridorLayer({ frame, refiners = [], maxTiles = DEFAULT_M
     data[j * NODES + i] = sum;
    }
   }
-  frame.toWorld(u0, v0, at);
-  const placement = { originX: at.x, originY: at.y, ux: frame.ux, uy: frame.uy, vx: frame.vx, vy: frame.vy };
   counts.built++;
-  return Terrain.grid(data, NODES, NODES, DETAIL_CELL_M, placement);
+  return tileOver(iu, iv, data);
+ }
+
+ if (tiles) {
+  const per = NODES * NODES;
+  for (const key of tiles.keys) members.add(key);
+  tiles.builtKeys.forEach((key, k) => {
+   const { iu, iv } = tileIndexOfKey(key);
+   cache.set(key, tileOver(iu, iv, tiles.nodes.subarray(k * per, (k + 1) * per)));
+   counts.built++;
+  });
  }
 
  // The tile holding world (x, y): null outside the corridor, and (when build is false) for a tile not cached.
@@ -138,7 +161,8 @@ export function createCorridorLayer({ frame, refiners = [], maxTiles = DEFAULT_M
    for (const key of [...members].sort((a, b) => a - b)) {
     if (cache.has(key)) continue;
     if (budget <= 0 || cache.size >= maxTiles) break;
-    cache.set(key, buildTile(Math.floor(key / KEY_STRIDE) - KEY_OFFSET, (key % KEY_STRIDE) - KEY_OFFSET));
+    const { iu, iv } = tileIndexOfKey(key);
+    cache.set(key, buildTile(iu, iv));
     budget--;
    }
    let unbuilt = 0;
@@ -147,9 +171,20 @@ export function createCorridorLayer({ frame, refiners = [], maxTiles = DEFAULT_M
   },
   /** The corridor's tiles, sorted by key: [{iu, iv}] (grid tile indices, TILE_M m each). */
   memberTiles() {
-   return [...members].sort((a, b) => a - b).map((k) => ({
-    iu: Math.floor(k / KEY_STRIDE) - KEY_OFFSET, iv: (k % KEY_STRIDE) - KEY_OFFSET,
-   }));
+   return [...members].sort((a, b) => a - b).map(tileIndexOfKey);
+  },
+  /**
+   * The corridor as plain data for `tiles`: {keys: Float64Array of the member tiles' keys, builtKeys: Float64Array of
+   * the cached tiles' keys, nodes: Float32Array of their nodes, NODES x NODES each, in builtKeys order}, both sorted
+   * by key. The arrays are new copies, so a worker can transfer them.
+   */
+  tilesData() {
+   const keys = Float64Array.from([...members].sort((a, b) => a - b));
+   const builtKeys = Float64Array.from([...cache.keys()].sort((a, b) => a - b));
+   const per = NODES * NODES;
+   const nodes = new Float32Array(builtKeys.length * per);
+   builtKeys.forEach((key, k) => nodes.set(nodesOf.get(cache.get(key)), k * per));
+   return { keys, builtKeys, nodes };
   },
   /** {members, cached, built, evicted, bytes}: tiles in the corridor, cached, made and dropped so far; bytes held. */
   stats: () => ({ members: members.size, cached: cache.size, ...counts, bytes: cache.size * TILE_BYTES }),

@@ -6,7 +6,7 @@
 // Gresca.world.frame converts to and from the map's own grid (u across, v down the piste).
 // Everything it returns is a copy: changing a returned value changes nothing in the game. Write with set().
 // Nothing in the game calls it.
-import { MAX_PARTICLES, CAM_MODES, CAM_BACK, RIDER_SCALE, SIM_DT, SIM_MAX } from './core/config.js';
+import { MAX_PARTICLES, CAM_MODES, CAM_BACK, SIM_DT, SIM_MAX } from './core/config.js';
 import { field } from './core/facade-fields.js';
 import { reseed } from './core/rng.js';
 import { SIM_EVENT_TYPES, INPUT_FIELDS } from './core/contracts.js';
@@ -179,7 +179,7 @@ export function createFacade(g) {
   ...recorderFacade(g),
   events: eventsFacade(g.bus),
   // particle cap; camera m behind the rider; rider draw scale; s per simulation step; steps the loop runs per frame
-  config: Object.freeze({ maxParticles: MAX_PARTICLES, camBack: CAM_BACK, riderScale: RIDER_SCALE, fixedStep: SIM_DT,
+  config: Object.freeze({ maxParticles: MAX_PARTICLES, camBack: CAM_BACK, fixedStep: SIM_DT,
    maxStepsPerFrame: SIM_MAX }),
   world: worldFacade(g.world),
   debug: viewDebug(g),

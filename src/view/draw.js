@@ -1,6 +1,6 @@
 // draw(): one frame of the behind-the-rider view: terrain raycast, sky and sun, trees, rails, flags, spray and the
 // rider; updateCamera() moves the camera before it, in the loop. Reads the simulation's state and never writes it.
-import { CAM_MODES, RAY_SAMPLES, RAY_EXACT_M, RAY_START_M, RAY_SPREAD, RIDER_SCALE } from '../core/config.js';
+import { CAM_MODES, RAY_SAMPLES, RAY_EXACT_M, RAY_START_M, RAY_SPREAD } from '../core/config.js';
 import { followRider } from './camera.js';
 import { fogAt, drawSky, drawSun } from './sky.js';
 import { projectInto, drawFlags, drawRails, drawPistePoles } from './sprites.js';
@@ -8,6 +8,7 @@ import { animTick } from './rider-animation.js';
 import { drawRider } from './rider-draw.js';
 import { sprayPool } from '../sim/particles.js';
 import { STAGE, TREE_SLICES, treeStyle, alphaStyle } from './view-state.js';
+import { riderMetrePx, riderModelPx } from './gl/gl-projection.js';
 import { TREE_FAR_M, TREE_HEIGHT_M } from './gl/tree-mesh.js'; // m: the sprites and the GPU trees share them
 
 const SPRAY_NEAR_SCALE = 0.6; // times the rider's px per m: spray between the camera and the rider grows no bigger
@@ -392,11 +393,6 @@ function drawCollar(ctx, view, look, m, y, sink) {
  }
 }
 
-/** Canvas px per metre of the world at the rider's distance (the camera's back), for camera (view/camera.js). */
-export function riderMetrePx(camera) {
- return camera.focalPx / camera.back * camera.pixelScale;
-}
-
 /** The canvas row (px from the top) of the rider's feet on the snow, gR m the ground under the rider. */
 export function riderFeetY(camera, gR) {
  return ((camera.height - gR) / camera.back * camera.focalPx + camera.horizonPx - camera.pitchPx) * camera.pixelScale;
@@ -411,7 +407,7 @@ export function drawRiderAt(ctx, view, scene, dt, x, y, shadow) {
  const { camera, rider, look } = scene;
  const jz = view.drawn.z;
  const mf = riderMetrePx(camera);
- const m = mf * RIDER_SCALE;
+ const m = riderModelPx(camera);
  const list = animTick(view, scene, dt);
  const shd = list[0];
  const ss = 1 / (1 + jz * 0.25);

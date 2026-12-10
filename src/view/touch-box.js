@@ -1,5 +1,5 @@
 // Where the rider is on the screen, as a box in CSS px: what a finger has to touch to tap the rider (input/input.js).
-import { RIDER_SCALE } from '../core/config.js';
+import { riderMetrePx, riderModelPx } from './gl/gl-projection.js';
 
 const RIDER_HEIGHT_M = 1.9;    // m, boots to the top of the head, in the rider's own units (scaled by px per m)
 const RIDER_WIDTH_M = 0.9;     // m, shoulder to shoulder with a little for the arms and the board's tip
@@ -14,8 +14,8 @@ const HEAD_ROOM = 1;           // dimensionless, the box reaches the head and no
 export function riderScreenBox(view, camera, out) {
  const kx = camera.pixelScale;
  const toCss = view.cssW / view.W; // CSS px per canvas px
- const worldPx = camera.focalPx / camera.back * kx; // canvas px per metre at the rider
- const metrePx = worldPx * RIDER_SCALE; // canvas px per rider metre
+ const worldPx = riderMetrePx(camera); // canvas px per metre at the rider
+ const metrePx = riderModelPx(camera); // canvas px per rider metre
  const snowY = ((camera.height - view.groundM) / camera.back * camera.focalPx + camera.horizonPx - camera.pitchPx) * kx;
  const feetY = snowY - view.drawn.z * worldPx; // in a jump the drawn rider rises off the snow
  out.w = RIDER_WIDTH_M * metrePx * toCss;

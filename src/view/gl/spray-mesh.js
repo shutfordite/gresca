@@ -3,7 +3,7 @@
 // park. Reads the sim's pool (sim/particles.js sprayPool) and fills preallocated typed arrays: no per-frame allocation.
 import { MAX_PARTICLES } from '../../core/config.js';
 import { projectInto, createProjection } from '../sprites.js';
-import { riderMetrePx } from '../draw.js';
+import { riderMetrePx } from './gl-projection.js';
 import { ndcDepth, RIDER_SPRITE } from './rider-sprite.js';
 
 const SPRAY_NEAR_SCALE = 0.6; // times the rider's px per m: spray nearer the camera grows no bigger (draw.js's)

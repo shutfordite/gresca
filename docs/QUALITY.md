@@ -78,6 +78,7 @@ One row per round, added by the QA agent on the round branch.
 | 2 | 7 Dec 2026 | 1218 | 112.4 s (main 108.4 s on the same quiet machine, two runs each: +3.7%) | 96.8% | 94.8% | 96.9% | BLOCK (K4 code-map row) |
 | 3 | 7 Dec 2026 | 1261 | 122.7 s mean of 113.9 / 131.5 s (main 140.5 s, 135.3 / 145.8 s, on the same noisy 2-core machine about 1.8× slower: −12.7%, about 95 s scaled to Round 2's) | 96.9% | 95.1% | 97.2% | PASS WITH NOTES |
 | 4 | 8 Dec 2026 | 1291 | 96.9 s mean of 96.9 / 96.8 s (main 109.7 s, 108.1 / 111.3 s, on the same quiet 2-core machine: −11.7%) | 96.3% | 95.2% | 97.1% | BLOCK (r4-prep park-scene kind) |
+| 5 | 10 Dec 2026 | 1326 | 114.8 s mean of 116.7 / 112.9 s (main 107.7 s, 108.1 / 107.2 s, on the same quiet 2-core machine: +6.6%) | 96.4% | 95.4% | 97.1% | PASS WITH NOTES (over 5%: TH6 pays) |
 
 Baseline notes: the slowest files are `scenes` (13.8 s), `camera-follows-mode` (12.3 s), `air-controls` (8.9 s),
 `camera` (7.9 s) and `tap-rider` (7.2 s); the slowest test is the look-back check in every camera mode (5.2 s). The
@@ -116,3 +117,16 @@ change reverted (S2 `ollie` and `edge`, S3 `rider-anim`, S5 `play-slope`, G6 `to
 the new pick by kind (a box scene on a rail would pass). `flight.test.js` lost its MAX_LOSS-cap check with the crash
 limit: the cap is unreachable at CRASH_IMPACT 15. Files over 5 s: `scenes`, `camera`, `features`, `idle-frames`,
 `camera-follows-mode`, `timestep` (5.2 to 7.7 s). Rotated runs pass; no flaky test in four runs.
+
+Round 5 notes: under the budget but over the 5% line (+7 s), paid by Round 6's test-health package. The growth is
+`analog-steer` (S1 spike, 6.0 s: 12 `load()` calls, three tests over 1 s with no reason comment), `rider-scale`
+(2.0 s, a `load()` per camera mode) and `map-data` (0.7 s); TH5 took `camera` from 7.8 to 4.4 s. Lines up 0.1,
+branches up 0.2 points; new `core/worker-call.js`, `workers/world.js` and `world/map-world.js` at 98% or more.
+`features.test.js` "small rider" moved 0.12 to 0.16 with the drawn scale 0.55 to 1 (F1): a product change, not a
+loosening (on the camera's framing, `P.s`, the bound tightens from 0.109 to 0.08 of the screen; the rider shows at
+15%). `rotated.test.js` TOL tightened 1e-8 to 1e-9. Each package's key test fails with its change reverted or
+mutated (S1 `analog-steer`, S2 `flight` cap, S3 `rider-pose-fixes`, S4 `rider-scale`, S5 `map-data` tree identity,
+prep `worker-call` failure fallback). `map-data` compares the posted world with `loadMap`, which now builds through
+the same `worldFromMapData`: it proves the posting, not the refactor (a 1 m tree shift is still caught by
+`map-loader`). Files over 5 s: `scenes`, `features`, `idle-frames`, `brake`, `analog-steer`, `camera-follows-mode`,
+`pause`, `timestep`. Rotated runs pass; no flaky test in four runs.

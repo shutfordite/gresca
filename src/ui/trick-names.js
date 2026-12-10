@@ -1,6 +1,5 @@
 // The name of a trick (from a score SimEvent's flips and spin) and of a grind (from a grindEnd's style): the sim
 // holds no naming code.
-// holds no naming code).
 
 const FLIP_WORDS = Object.freeze(['', '', 'Double ', 'Triple ', 'Quad ']); // the prefix for n flips; more are '5x '
 
