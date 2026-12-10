@@ -278,6 +278,26 @@ Delegated verdicts (Decisions 8 Dec, Round 3); the owner can overrule any of the
    watch.
 3. **TH4 keeps camera look-back checks in modes A and C only:** the swing reads no mode value (QA, Round 4).
 
+## Decisions (coordinator, 10 Dec, Round 5)
+Delegated verdicts (Decisions 8 Dec, Round 3); the owner can overrule any of them from the Round 5 PR.
+1. **F1: the rider is drawn at true scale, and camera mode A keeps its framing.** The rider was drawn at 0.55 of
+   its size against the poles, trees and rails (the 20 Nov plan's "fails by about 1.8×"); it is now 1.00 in every
+   mode, held by `test/rider-scale.test.js`. At true scale the rider is 15% of the screen height in A, 8.6% in B and
+   10% in C. The plan said to set the on-screen size by framing the camera; A's framing is the one the owner rode
+   and kept, and the rider read small on the iPad (Round 3, decision 2), so A stays and the "small rider" check
+   moves from 12% (set when the rider was drawn at 0.55) to 16%. To make the rider smaller again, pull mode A's
+   camera back, never shrink the rider.
+2. **Analog touch steer: `analog2`, where the finger is sets how hard you turn** (spike in this round). It keeps
+   today's gesture (hold a side to turn that way) and today's feel at the screen's edges, where thumbs rest on an
+   iPad, and adds gentle turns nearer the centre. `analog` (slide from where the finger lands) makes a plain hold a
+   gentle 0.35 turn, which would change the H2 handling the owner kept. Round 6's S1 package makes `analog2` the
+   touch steer (tests, the flag removed), with its 35% width tuned if the ride says so.
+3. **G8's "done when" covers the map load only:** no long task over 50 ms from the loader's phases (met: validate,
+   heights and course moved to the world worker, ADR 0017). The first frame's shader compile is the browser's own
+   and can't move; the GPU detail texture, tile bakes and minimap paint are S4's G8 part, measured in ADR 0017.
+4. **Board brake pose:** the game only ever shows `brakeHeel` (the brake side picks the heel edge), so the "kneeling
+   at yaw 90" fix is on `brakeHeel`; `brakeToe` was retuned to match and stays unused.
+
 ## K: a real snow park (next to take, owner 26 Nov)
 Today a kicker is a launch zone (`Course.kickerAt`) with a speed gain, stamped as a bump on the procedural maps only;
 the jump is a height above whatever snow is underneath, so there is no landing to aim for and landing on a slope

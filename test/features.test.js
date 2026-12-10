@@ -182,11 +182,13 @@ describe('camera', () => {
     const RHpx = s.camera.renderH * s.camera.pixelScale, Wpx = D.screen().width;
     assert.ok(P.Y / RHpx > 0.6 && P.Y / RHpx < 0.85, `rider at ${(P.Y / RHpx).toFixed(2)} of screen height`);
     assert.ok(Math.abs(P.X - Wpx / 2) < 3, 'rider should be centred');
-    // The scale the view draws with (F1, Round 5: one scale for the rider and the world). The bound was 0.12 when the
-    // rider was drawn at 0.55 of its size, which hid the error; at true scale mode A shows it at 15% and the
-    // coordinator kept that framing (docs/ROADMAP.md, Decisions Round 5): 0.16 still catches a rider drawn too big.
+    // The scale the view draws with (F1, Round 5: one scale for the rider and the world). The bound was 0.12 when
+    // the rider was drawn at 0.55 of its size, which hid the error; at true scale mode A shows it at 15%, and the
+    // coordinator kept that framing (docs/ROADMAP.md, "Decisions (coordinator, 10 Dec, Round 5)", 1): 0.16 still
+    // catches a rider drawn too big.
     const riderPx = 2 * P.s * RIDER_DRAW_SCALE;
-    assert.ok(riderPx / RHpx < 0.16, `rider is ${(riderPx / RHpx * 100).toFixed(0)}% of screen height, should be small`);
+    const share = riderPx / RHpx;
+    assert.ok(share < 0.16, `rider is ${(share * 100).toFixed(0)}% of screen height, should be small`);
   });
 
   it('tilts with the slope so snow fills the screen and only a thin strip of sky shows', () => {
