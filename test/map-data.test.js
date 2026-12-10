@@ -88,7 +88,7 @@ test('the worker keeps no buffer it sent: the task\'s result is detached on its 
  assert.ok(data.heights.byteLength > 0 && data.corridor.nodes.byteLength > 0 && data.trees.xy.byteLength > 0);
 });
 
-test('buildMapData reports the phases and fractions of loadMapSteps, awaiting the progress callback each time', async () => {
+test('buildMapData reports the phases and fractions of loadMapSteps, awaiting each progress call', async () => {
  const expected = [];
  for (const steps = loadMapSteps(TEXTS.terrain, TEXTS.course); ; ) {
   const step = steps.next();
