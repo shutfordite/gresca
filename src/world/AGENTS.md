@@ -11,7 +11,7 @@
 | To change | Edit | Tests |
 |---|---|---|
 | Terrain heights, layers, sampling | `terrain.js`, `noise.js` | `terrain`, `build` |
-| The procedural test slope's course (centreline, finish, kickers, rails); `createGridCourse`, the `Course` (s, d) | `course.js` (interface in `core/contracts.js`) | `course`, `sim`, `park`, `physics`, `golden` |
+| The procedural test slope's course (centreline, finish, kickers, rails); `createGridCourse`, the `Course` (s, d); `DEFAULT_COURSE` is built on first use | `course.js` (interface in `core/contracts.js`) | `course`, `sim`, `park`, `physics`, `golden` |
 | The play mountain (the map the game opens on) and which map loads (`?map=test`, `MAPS`; ADR 0009): pitches per park line, straight centreline through the park, no kickers | `play-slope.js`, `build.js`, `src/main.js` | `play-slope`, `frame`, `terrain` |
 | (finish run) | The finish run is 33 degrees on the centreline from y 2090 to about 2240; the run-out (`RUNOUTS`) is narrow and starts at y 2260. A wide cut once took it to 22 degrees (`play-slope.test.js` holds 30 to 36) | `play-slope` |
 | **The park (K1, ADR 0012)**: jump snow shapes (takeoff cubic to the lip angle, table or gap, knuckle, landing parabola into the base snow, run-out, groomed sidewalls, the mega ramp's drop-in) | `park/jump-shape.js` | `park-shapes`, `park-play` |
@@ -28,7 +28,8 @@
 | Map validators (terrain and course) | `map-file/validate.js` | `map-validate`, `map-course` |
 | Park features (ADR 0012): a course's jumps and rails resolved to world points (`resolveFeatures`, `NO_FEATURES`); the checks are `checkParkFeatures` in `core/contracts.js` | `park-features.js`, `map-loader.js` | `park-features`, `map-loader`, `contracts` |
 | The course file (ADR 0010; version 2 adds `features`, ADR 0012) and the run behind it | `map-file/course-format.js`, `map-file/course-run.js` | `map-course` |
-| Loading a real map (C4a, ADR 0011): files to a world, progress per chunk (`loadMapSteps`) | `map-loader.js`, `map-trees.js` | `map-loader` |
+| Loading a real map (C4a, ADR 0011): files to MapData (`mapDataSteps`, `buildMapData`: the world worker's task, ADR 0017), progress per chunk; `loadMapSteps` = that, then `worldFromMapData` | `map-loader.js`, `map-trees.js` | `map-loader`, `map-data` |
+| The world of a real map rebuilt from MapData (plain data and typed arrays, about 10 ms on El Tarter): the main thread's half of the load; no functions in MapData | `map-world.js` | `map-data`, `map-loader` |
 | The corridor detail layer (2 m tiles within 150 m of the piste, LRU, 60 MB budget; the loader builds every tile at load, `buildSome`, 16 a chunk: El Tarter 311 tiles, 1.5 MB, about 12 ms; `buildAtLoad: false` leaves them lazy) | `corridor-layer.js`, `map-loader.js` | `map-loader` |
 | Whole-mountain height tiles (G7a, ADR 0015): five levels (1 to 16 m) of 64-texel tiles from the terrain, the 4 x 4 ring each level needs around the camera, the memory figure; sampled by the GPU terrain's rings (G7b, `view/gl/tile-rings.js`) | `height-tiles.js` | `height-tiles` |
 | **Steepness and data defects (C4c, R5)**: slope classes (rideable up to 38 deg, steep to 45, cliff above), spike and pit repair, the talus rule that eases cliff faces to ramps at load, `world.slopes.classAt(x, y)` for rocks and slide-out; the validator's counts per class | `slope-rules.js`, `map-loader.js`, `map-file/validate.js` | `slope-rules`, `map-loader`, `map-validate` |

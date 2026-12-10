@@ -1,7 +1,9 @@
 // Entry point: builds the browser environment and starts one game. The only file that reads browser globals.
 import { createGame } from './app.js';
 import { startLoads } from './core/boot-loads.js';
-import { loadMapSteps } from './world/map-loader.js';
+import { createWorkerClient } from './core/worker-call.js';
+import { buildMapData } from './world/map-loader.js';
+import { worldFromMapData } from './world/map-world.js';
 import { sceneMap } from './scenes.js';
 
 // What the game needs from the browser. devicePixelRatio and localStorage are getters, read at each use as before:
@@ -44,7 +46,9 @@ function createWorker(name) {
  }
 }
 
-// The loaded world of a real map, or null (with a warning) when its files are missing or invalid.
+// The loaded world of a real map, or null (with a warning) when its files are missing or invalid. The load runs in the
+// world worker (src/workers/world.js) and comes back as MapData; the world is rebuilt here, about 10 ms (ADR 0017).
+// With no worker (or one that fails) the same buildMapData runs on this thread, a chunk per timer tick as before.
 async function loadRealMap(id) {
  const text = document.getElementById('t');
  const file = async (kind) => {
@@ -52,23 +56,24 @@ async function loadRealMap(id) {
   if (!response.ok) throw new Error('maps/' + id + '.' + kind + '.json answered HTTP ' + response.status);
   return response.text();
  };
+ const showProgress = (phase, fraction) => {
+  text.textContent = 'Loading ' + id + ': ' + (PHASE_TEXT[phase] || phase) + ' (' + Math.round(fraction * 100) + '%)';
+  return new Promise((resolve) => window.setTimeout(resolve, LOAD_YIELD_MS)); // only the in-thread path waits on it
+ };
+ let worker = null;
  try {
   text.textContent = 'Fetching ' + id + '...';
   const [terrain, course] = await Promise.all([file('terrain'), file('course')]);
-  const steps = loadMapSteps(terrain, course);
-  for (;;) {
-   const step = steps.next();
-   if (step.done) {
-    text.textContent = 'Painting the mountain...'; // the game's boot (app.js) takes it from here
-    return step.value;
-   }
-   const { phase, fraction } = step.value;
-   text.textContent = 'Loading ' + id + ': ' + (PHASE_TEXT[phase] || phase) + ' (' + Math.round(fraction * 100) + '%)';
-   await new Promise((resolve) => window.setTimeout(resolve, LOAD_YIELD_MS));
-  }
+  worker = createWorker('world');
+  const client = createWorkerClient(worker, (message) => console.warn(message));
+  const data = await client.call('mapData', { terrain, course }, { fallback: buildMapData, onProgress: showProgress });
+  text.textContent = 'Painting the mountain...'; // the game's boot (app.js) takes it from here
+  return worldFromMapData(data);
  } catch (e) {
   console.warn('Gresca: could not load the map ' + id + ' (' + e.message + '); opening the play mountain');
   return null;
+ } finally {
+  if (worker) worker.terminate(); // frees the worker's copy of the world
  }
 }
 

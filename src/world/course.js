@@ -188,4 +188,25 @@ export const createProceduralCourse = (terrain, frame = DEFAULT_FRAME) => create
  * without a course (the sim's unit tests). The game always passes world.course. C1 removes it once those tests
  * build their own course.
  */
-export const DEFAULT_COURSE = createProceduralCourse(null);
+export const DEFAULT_COURSE = lazyCourse(() => createProceduralCourse(null));
+
+// A Course that makes the real one on first use, not at import (it costs about 200 ms on every boot, which the game
+// never needs: it passes world.course). The made course waits in a closure; the answers are the real course's.
+function lazyCourse(make) {
+ const held = [];
+ const real = () => held[0] || (held[0] = make());
+ return Object.freeze({
+  get length() { return real().length; },
+  get startS() { return real().startS; },
+  get finishS() { return real().finishS; },
+  get kickers() { return real().kickers; },
+  get rails() { return real().rails; },
+  get features() { return real().features; },
+  project: (x, y, out) => real().project(x, y, out),
+  point: (s, d, out) => real().point(s, d, out),
+  fallLine: (x, y, out) => real().fallLine(x, y, out),
+  kickerAt: (s, d) => real().kickerAt(s, d),
+  widthAt: (s) => real().widthAt(s),
+  centreline: () => real().centreline(),
+ });
+}
