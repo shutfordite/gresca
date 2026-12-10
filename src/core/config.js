@@ -75,7 +75,6 @@ export const RAY_SAMPLES = 152; // terrain samples along each screen column
 export const CAM_BACK = CAM_MODES[0].back;  // m behind the rider
 export const CAM_HEIGHT = CAM_MODES[0].height; // m above the rider's ground
 export const HORIZON_FRAC = CAM_MODES[0].horizonFrac; // untilted horizon row as a fraction of the render height
-export const RIDER_SCALE = 0.55; // dimensionless, rider draw scale
 export const MAP_ID = 'procedural'; // picks the map's sun and sky in HANGA.maps
 // m, the raycaster samples the exact terrain surface this close to the camera, the fast path beyond
 export const RAY_EXACT_M = 40;

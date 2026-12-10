@@ -100,7 +100,8 @@ internals). The pure layers (`core/`, `world/`, `sim/`, `input/input.js`) are al
 
 - `test/page.test.js`: `index.html` has no inline code or CSS (stylesheets in `styles/` exist and are published by
   the preview), loads the art scripts and then one module entry; every module
-  in `src/` is reached from `src/main.js`; only `main.js` reads browser globals; no module holds state.
+  in `src/` is reached from `src/main.js` (or, for a worker entry in `src/workers/`, from its own entry); only
+  `main.js` reads browser globals, and a worker entry reads only `self` (ADR 0017); no module holds state.
 - `test/facade.test.js`: a lint that fails if a test's `g.run('...')` string names anything but the art modules and
   storage, or if a test imports game modules other than the pure layers, plus round-trip checks of the façade.
 - `test/games.test.js`: two games in one process stay independent.
