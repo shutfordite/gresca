@@ -14,5 +14,5 @@ in-thread. Rules:
 
 | To change | Edit | Tests |
 |---|---|---|
-| The world worker's tasks by kind (the map load, S5; GPU bakes, S4) | `world.js` | `worker-call` |
+| The world worker's tasks by kind (`mapData`: the real map's load, S5; GPU bakes, S4) | `world.js` | `worker-call`, `map-data` |
 | The request protocol, progress, transfer, the in-thread fallback | `src/core/worker-call.js` | `worker-call` |
